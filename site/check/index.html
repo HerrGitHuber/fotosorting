@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2f5d62">
+<title>Fotosorting · Tablet check</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" sizes="192x192">
+<style>
+:root {
+  --bg: #f4f1ea; --card: #ffffff; --ink: #1f2a2e; --muted: #5b686d; --line: #d9d3c7;
+  --accent: #2f5d62; --ok: #2e7d32; --warn: #a86400; --fail: #c62828; --run: #1565c0; --idle: #8a9499;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font: 18px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+header { position: sticky; top: 0; z-index: 5; background: var(--accent); color: #fff; padding: 10px 16px 12px; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+header h1 { font-size: 21px; margin: 0; font-weight: 650; }
+header h1 small { font-weight: 400; opacity: .8; font-size: 15px; }
+.sub { font-size: 14px; opacity: .9; margin-top: 2px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip { font-size: 14px; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.35); white-space: nowrap; }
+.chip.ok { background: var(--ok); border-color: var(--ok); }
+.chip.warn { background: var(--warn); border-color: var(--warn); }
+.chip.fail { background: var(--fail); border-color: var(--fail); }
+.chip.run { background: var(--run); border-color: var(--run); }
+.pageerr { margin-top: 6px; font-size: 14px; background: var(--fail); padding: 4px 8px; border-radius: 6px; }
+main { max-width: 980px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+.box { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; min-width: 0; }
+.box h2 { margin: 0 0 4px; font-size: 20px; display: flex; align-items: center; gap: 10px; }
+.num { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 17px; flex: none; }
+.badge { margin-left: auto; font-size: 14px; font-weight: 500; padding: 2px 10px; border-radius: 999px; color: #fff; background: var(--idle); white-space: nowrap; }
+.badge.ok { background: var(--ok); } .badge.warn { background: var(--warn); } .badge.fail { background: var(--fail); } .badge.run { background: var(--run); } .badge.info { background: var(--accent); }
+.what { color: var(--muted); margin: 0 0 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+button { font: inherit; font-size: 17px; min-height: 48px; padding: 8px 16px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; touch-action: manipulation; }
+button.secondary { background: #fff; color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+select { font: inherit; font-size: 17px; min-height: 48px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+label { display: inline-flex; align-items: center; gap: 8px; }
+.progress { font-size: 16px; color: var(--run); min-height: 1.45em; margin-top: 6px; }
+.out { font-size: 16px; }
+.out div { padding: 1px 0; overflow-wrap: anywhere; }
+.out .err { color: var(--fail); }
+.photo { max-width: 100%; max-height: 60vh; display: block; margin-top: 10px; border-radius: 8px; background: #e6e1d6; }
+audio { display: block; width: 100%; margin-top: 10px; }
+.confirm { display: none; margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: #eef3f3; align-items: center; gap: 10px; flex-wrap: wrap; }
+.confirm.show { display: flex; }
+ol.how { margin: 4px 0 12px 1.3em; padding: 0; color: var(--ink); }
+ol.how li { margin: 3px 0; }
+.log { font: 14px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; background: #f7f6f1; border: 1px solid var(--line); border-radius: 8px; padding: 8px; max-height: 280px; overflow: auto; margin-top: 10px; }
+textarea { width: 100%; min-height: 260px; margin-top: 10px; font: 13px/1.4 ui-monospace, Consolas, monospace; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: #fbfaf7; }
+.fsov { position: fixed; inset: 0; z-index: 50; background: #111; color: #fff; display: none; place-items: center; text-align: center; font-size: 34px; white-space: pre-line; padding: 24px; }
+@media (orientation: landscape) and (min-width: 1100px) {
+  main { grid-template-columns: 1fr 1fr; max-width: 1500px; align-items: start; }
+  .box.wide { grid-column: 1 / -1; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fotosorting · Tablet check <small id="ver"></small></h1>
+  <div class="sub" id="devline">Reading the device…</div>
+  <div class="chips" id="chips"></div>
+  <div class="pageerr" id="pageerr" hidden></div>
+</header>
+
+<main>
+<section class="box" id="s1">
+  <h2><span class="num">1</span>Pick the photo folder on the USB disk<span class="badge">not run</span></h2>
+  <p class="what">Plug the disk in first. Pick a folder with a few photos and, if there is one, a music file. If the disk itself cannot be chosen, pick a folder on it. Confirm every question with “Allow”.</p>
+  <div class="row"><button data-act="pick">Pick folder</button></div>
+  <div class="progress" id="p1"></div>
+  <div class="out"></div>
+</section>
+
+<section class="box" id="s2">
+  <h2><span class="num">2</span>Count the files<span class="badge">not run</span></h2>
+  <p class="what">Lists the picked folder. The second button also walks through every subfolder.</p>
+  <div class="row"><button data-act="count">Count this folder</button><button data-act="countAll" class="secondary">Count with all subfolders</button><button data-act="stop" data-always="1" class="secondary">Stop</button></div>
+  <div class="progress" id="p2"></div>
+  <div class="out"></div>
+</section>
+
+<section class="box" id="s3">
+  <h2><span class="num">3</span>Show a photo<span class="badge">not run</span></h2>
+  <p class="what">Opens a photo from the disk and measures how fast it appears.</p>
+  <div class="row"><button data-act="photo">Show a photo</button><button data-act="next" class="secondary">Next photo</button><button data-act="time10" class="secondary">Time 10 photos</button></div>
+  <div class="progress" id="p3"></div>
+  <div class="out"></div>
+  <img id="photo" class="photo" alt="Photo from the disk" hidden>
+</section>
+
+<section class="box" id="s4">
+  <h2><span class="num">4</span>Write and read back<span class="badge">not run</span></h2>
+  <p class="what">Writes small test files into a new folder “fotosorting-check” inside the picked folder and reads them back. Nothing else on the disk is changed.</p>
+  <div class="row"><button data-act="write">Write and read back</button></div>
+  <div class="progress" id="p4"></div>
+  <div class="out"></div>
+</section>
+
+<section class="box" id="s5">
+  <h2><span class="num">5</span>Voice and music<span class="badge">not run</span></h2>
+  <p class="what">Records 3 seconds from the microphone, plays it back and saves it next to the test files. “Play music” plays the first music file found in the folder.</p>
+  <div class="row"><button data-act="voice">Record 3 seconds</button><button data-act="music" class="secondary">Play music</button><button data-act="musicStop" data-always="1" class="secondary">Stop music</button></div>
+  <div class="progress" id="p5"></div>
+  <div class="out"></div>
+  <div class="confirm" id="c5voice">Did you hear your voice? <button data-act="voiceYes" data-always="1" class="secondary">Yes</button><button data-act="voiceNo" data-always="1" class="secondary">No</button></div>
+  <div class="confirm" id="c5music">Did you hear the music? <button data-act="musicYes" data-always="1" class="secondary">Yes</button><button data-act="musicNo" data-always="1" class="secondary">No</button></div>
+  <audio id="voiceAudio" controls hidden></audio>
+  <audio id="musicAudio" controls hidden></audio>
+</section>
+
+<section class="box" id="s6">
+  <h2><span class="num">6</span>Slideshow helpers<span class="badge">not run</span></h2>
+  <p class="what">Fullscreen for 5 seconds. “Screen on” keeps the screen awake for 3 minutes: put the tablet down and watch whether it stays on.</p>
+  <div class="row"><button data-act="fullscreen">Fullscreen 5 s</button><button data-act="wake" class="secondary">Screen on 3 min</button></div>
+  <div class="progress" id="p6"></div>
+  <div class="out"></div>
+  <div class="confirm" id="c6">Did the screen stay on the whole time? <button data-act="wakeYes" data-always="1" class="secondary">Yes</button><button data-act="wakeNo" data-always="1" class="secondary">No</button></div>
+</section>
+
+<section class="box wide" id="s7">
+  <h2><span class="num">7</span>Access after a restart<span class="badge">not run</span></h2>
+  <p class="what">Each time this page opens, it checks the remembered folder and adds one line below.</p>
+  <ol class="how">
+    <li>Close Chrome completely (Recent apps, swipe Chrome away), then open this page again.</li>
+    <li>Restart the tablet, then open this page again.</li>
+    <li>Unplug the disk and tap “Check access now”. Plug it in again and tap “Check access now” again.</li>
+    <li>Optional: install the page as an app (button below, or Chrome menu ⋮ → “Add to home screen”), open it from the home screen and repeat 1 and 2 there.</li>
+    <li>Optional: switch on airplane mode and open the app from the home screen.</li>
+  </ol>
+  <div class="row"><button data-act="checkNow">Check access now</button><button data-act="restore" id="bRestore" hidden>Restore access (1 tap)</button><button data-act="install" id="bInstall" class="secondary" hidden>Install as app</button></div>
+  <div class="progress" id="p7"></div>
+  <div class="out"></div>
+  <div class="log" id="accessLog">No entries yet.</div>
+</section>
+
+<section class="box" id="s8">
+  <h2><span class="num">8</span>Many files<span class="badge">not run</span></h2>
+  <p class="what">Writes many tiny files into “fotosorting-check” and counts them, to see how the disk copes with big folders. “Count a big folder” only reads a folder you pick.</p>
+  <div class="row"><label>Files <select id="nfiles"><option value="500">500</option><option value="2000" selected>2,000</option><option value="10000">10,000</option></select></label><button data-act="many">Write and count</button><button data-act="big" class="secondary">Count a big folder</button><button data-act="stop" data-always="1" class="secondary">Stop</button></div>
+  <div class="progress" id="p8"></div>
+  <div class="out"></div>
+</section>
+
+<section class="box wide" id="s9">
+  <h2><span class="num">9</span>Report<span class="badge info">for Claude</span></h2>
+  <p class="what">Copy the report and paste it into the chat with Claude, or save it onto the disk.</p>
+  <div class="row"><button data-act="copy" data-always="1">Copy report</button><button data-act="saveReport" class="secondary">Save report to the disk</button></div>
+  <div class="progress" id="p9"></div>
+  <textarea id="report" readonly></textarea>
+</section>
+</main>
+
+<div class="fsov" id="fsov"></div>
+
+<script>
+'use strict';
+const VERSION = 'v1';
+const SELFTEST = new URLSearchParams(location.search).has('selftest');
+const TEST_FOLDER = 'fotosorting-check';
+
+/* ---------- small helpers ---------- */
+const $ = id => document.getElementById(id);
+const sleep = t => new Promise(r => setTimeout(r, t));
+const yieldUI = () => new Promise(r => setTimeout(r, 0));
+const pad = n => String(n).padStart(2, '0');
+const TS = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+const STAMP = (d = new Date()) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+const fmtBytes = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB';
+const secs = t => (t / 1000).toFixed(1);
+const avg = a => a.length ? Math.round(a.reduce((s, x) => s + x, 0) / a.length) : 0;
+const maxOf = a => a.length ? Math.round(Math.max(...a)) : 0;
+const num = n => n.toLocaleString('en');
+class Note extends Error { constructor(m) { super(m); this.name = 'Note'; } }
+function errText(e) {
+  if (!e) return 'unknown error';
+  if (e instanceof Note) return e.message;
+  return (e.name || 'Error') + ': ' + (e.message || String(e));
+}
+function isStandalone() {
+  return ['standalone', 'fullscreen', 'minimal-ui'].some(m => matchMedia(`(display-mode: ${m})`).matches);
+}
+const modeText = () => isStandalone() ? 'installed app' : 'browser tab';
+
+/* ---------- page errors ---------- */
+const pageErrors = [];
+function recordErr(text) {
+  if (pageErrors.length < 20) pageErrors.push(`${TS()} ${text}`);
+  const el = $('pageerr'); el.hidden = false; el.textContent = `Page error: ${text}`;
+  renderReport();
+}
+window.addEventListener('error', e => recordErr(e.message || 'error'));
+window.addEventListener('unhandledrejection', e => recordErr(errText(e.reason)));
+
+/* ---------- tiny key-value store (IndexedDB) ---------- */
+let dbPromise = null;
+function db() {
+  if (!dbPromise) dbPromise = new Promise((res, rej) => {
+    const r = indexedDB.open('fotosorting-check', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  return dbPromise;
+}
+async function kvGet(key) {
+  const d = await db();
+  return new Promise((res, rej) => { const q = d.transaction('kv').objectStore('kv').get(key); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+}
+async function kvSet(key, val) {
+  const d = await db();
+  return new Promise((res, rej) => { const tx = d.transaction('kv', 'readwrite'); tx.objectStore('kv').put(val, key); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); });
+}
+
+/* ---------- steps, parts and rendering ---------- */
+const STEP_IDS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8'];
+const STEP_NAMES = { s1: 'Folder', s2: 'Count', s3: 'Photo', s4: 'Write', s5: 'Voice and music', s6: 'Slideshow helpers', s7: 'Access after restart', s8: 'Many files' };
+const SEV = { idle: 0, ok: 1, warn: 2, fail: 3 };
+const LABEL = { idle: 'not run', ok: 'OK', warn: 'check', fail: 'problem', run: 'running…' };
+const steps = {};
+STEP_IDS.forEach(id => { steps[id] = { parts: new Map() }; });
+let runningStep = null;
+
+function overall(id) {
+  let best = 'idle';
+  for (const p of steps[id].parts.values()) if (SEV[p.st] > SEV[best]) best = p.st;
+  return best;
+}
+function stepLines(id) { const out = []; for (const p of steps[id].parts.values()) out.push(...p.lines); return out; }
+function setPart(id, part, st, lines) { steps[id].parts.set(part, { st, lines }); renderStep(id); }
+function dropPart(id, part) { steps[id].parts.delete(part); }
+
+function renderStep(id) {
+  const box = $(id);
+  const st = runningStep === id ? 'run' : overall(id);
+  const b = box.querySelector('.badge');
+  b.className = 'badge ' + st; b.textContent = LABEL[st];
+  const out = box.querySelector('.out');
+  out.replaceChildren(...stepLines(id).map(l => {
+    const d = document.createElement('div');
+    if (l.startsWith('!')) { d.className = 'err'; d.textContent = l.slice(1); } else d.textContent = l;
+    return d;
+  }));
+  renderChips(); renderReport();
+}
+const GLYPH = { idle: '·', ok: '✓', warn: '!', fail: '✗', run: '…' };
+function renderChips() {
+  $('chips').replaceChildren(...STEP_IDS.map((id, i) => {
+    const st = runningStep === id ? 'run' : overall(id);
+    const c = document.createElement('span');
+    c.className = 'chip ' + st; c.textContent = `${i + 1} ${STEP_NAMES[id]} ${GLYPH[st]}`;
+    c.title = LABEL[st];
+    return c;
+  }));
+}
+
+/* ---------- busy guard ---------- */
+let busy = false, stopFlag = false;
+function setBusy(on) {
+  busy = on;
+  document.querySelectorAll('button[data-act]').forEach(b => { if (!b.dataset.always) b.disabled = on; });
+}
+async function run(id, fn) {
+  if (busy) return;
+  setBusy(true); stopFlag = false; runningStep = id;
+  dropPart(id, 'note'); renderStep(id);
+  try { await fn(); }
+  catch (e) {
+    if (e instanceof Note) setPart(id, 'note', 'idle', [e.message]);
+    else if (e && e.name === 'AbortError') setPart(id, 'note', 'idle', ['Cancelled (the picker or prompt was closed).']);
+    else setPart(id, 'note', 'fail', ['!' + errText(e)]);
+  } finally {
+    runningStep = null; setBusy(false);
+    STEP_IDS.forEach(renderStep);
+    for (const p of ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p8']) if ($(p).dataset.keep !== '1') $(p).textContent = '';
+  }
+}
+let dir = null;
+function needDir() { if (!dir) throw new Note('Pick a folder first (step 1).'); }
+async function safePerm(h, mode = 'readwrite') {
+  try { return await h.queryPermission({ mode }); } catch (e) { return 'unknown (' + errText(e) + ')'; }
+}
+
+/* ---------- device ---------- */
+const dev = { model: '', android: '?', chrome: '?', screen: '', persisted: '?' };
+const api = {};
+async function deviceInfo() {
+  const ua = navigator.userAgent;
+  dev.chrome = (ua.match(/Chrome\/([\d.]+)/) || [])[1] || '?';
+  dev.android = (ua.match(/Android ([\d.]+)/) || [])[1] || (/(Windows|Mac OS X|Linux|CrOS)/.exec(ua) || [])[1] || '?';
+  if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+    try {
+      const v = await navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion', 'fullVersionList']);
+      if (v.model) dev.model = v.model;
+      if (navigator.userAgentData.platform === 'Android' && v.platformVersion) dev.android = v.platformVersion;
+      const c = (v.fullVersionList || []).find(x => /Google Chrome|Chromium/.test(x.brand));
+      if (c) dev.chrome = c.version;
+    } catch (e) { /* keep the user agent values */ }
+  }
+  dev.screen = `${screen.width}×${screen.height} @${window.devicePixelRatio}`;
+  api.folder = 'showDirectoryPicker' in window;
+  api.mic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  api.recorder = 'MediaRecorder' in window;
+  api.wakeLock = 'wakeLock' in navigator;
+  api.fullscreen = !!document.documentElement.requestFullscreen;
+  try { dev.persisted = navigator.storage && navigator.storage.persisted ? String(await navigator.storage.persisted()) : 'n/a'; } catch (e) { dev.persisted = 'unknown'; }
+  renderDevLine();
+}
+function renderDevLine() {
+  $('devline').textContent = `${dev.model || 'device'} · Android ${dev.android} · Chrome ${dev.chrome} · screen ${dev.screen} · ${modeText()} · ${navigator.onLine ? 'online' : 'offline'}`;
+}
+window.addEventListener('online', renderDevLine);
+window.addEventListener('offline', renderDevLine);
+
+/* ---------- 1 pick folder ---------- */
+async function pickFolder() {
+  let h;
+  if (SELFTEST) h = await navigator.storage.getDirectory();
+  else {
+    if (!api.folder) throw new Error('This browser cannot open folders (showDirectoryPicker is missing). Chrome 132 or newer is needed.');
+    h = await window.showDirectoryPicker({ id: 'fotosorting-check', mode: 'readwrite' });
+  }
+  dir = h; imageList = []; audioList = []; photoIdx = -1;
+  const perm = await safePerm(h);
+  let stored = 'yes';
+  try { await kvSet('dir', h); await kvSet('dirPickedAt', TS()); } catch (e) { stored = 'NO (' + errText(e) + ')'; }
+  try { if (navigator.storage && navigator.storage.persist) dev.persisted = String(await navigator.storage.persist()); } catch (e) { dev.persisted = 'unknown'; }
+  const ok = perm === 'granted' && stored === 'yes';
+  setPart('s1', 'pick', ok ? 'ok' : 'warn', [
+    `Folder “${h.name || '(test folder)'}” picked.`,
+    `Permission to read and write: ${perm}.`,
+    `Remembered for the next start: ${stored}. Storage kept by the browser: ${dev.persisted}.`
+  ]);
+  await addLog({ event: 'picked', state: perm, read: await probeRead(h) });
+}
+
+/* ---------- 2 count ---------- */
+const RX = {
+  jpg: /\.jpe?g$/i, png: /\.png$/i, img: /\.(webp|gif|avif|bmp|tiff?)$/i, heic: /\.(heic|heif)$/i,
+  raw: /\.(cr2|cr3|nef|nrw|arw|srf|sr2|orf|rw2|raf|dng|pef|srw|x3f|3fr|erf|kdc|mrw)$/i,
+  audio: /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|wma)$/i, video: /\.(mp4|mov|m4v|avi|mkv|3gp|mts|m2ts|wmv|mpg|mpeg)$/i
+};
+function classify(name) { for (const k of Object.keys(RX)) if (RX[k].test(name)) return k; return 'other'; }
+let imageList = [], audioList = [];
+async function scan(handle, recursive, progEl, collect) {
+  const c = { files: 0, folders: 0, jpg: 0, png: 0, img: 0, heic: 0, raw: 0, audio: 0, video: 0, other: 0 };
+  const t0 = performance.now(); const stack = [{ h: handle, path: '' }];
+  let n = 0, stopped = false, errors = 0, firstErr = '';
+  outer: while (stack.length) {
+    const { h, path } = stack.pop();
+    try {
+      for await (const e of h.values()) {
+        if (stopFlag) { stopped = true; break outer; }
+        n++;
+        if (e.kind === 'directory') {
+          c.folders++;
+          if (recursive && !(path === '' && e.name === TEST_FOLDER)) stack.push({ h: e, path: path + e.name + '/' });
+        } else {
+          c.files++; const k = classify(e.name); c[k]++;
+          if (collect) {
+            if ((k === 'jpg' || k === 'png') && imageList.length < 500) imageList.push({ h: e, path: path + e.name });
+            if (k === 'audio' && audioList.length < 50) audioList.push({ h: e, path: path + e.name });
+          }
+        }
+        if (n % 200 === 0) { progEl.textContent = `${num(n)} entries… ${secs(performance.now() - t0)} s`; await yieldUI(); }
+      }
+    } catch (e) { errors++; if (!firstErr) firstErr = `${path || '(top)'}: ${errText(e)}`; }
+  }
+  progEl.textContent = '';
+  return { c, t: performance.now() - t0, n, stopped, errors, firstErr };
+}
+function countLines(title, r) {
+  const c = r.c;
+  const lines = [
+    `${title}: ${num(c.files)} files, ${num(c.folders)} folders · ${secs(r.t)} s` + (r.n >= 200 ? ` · ${num(Math.round(r.n / (r.t / 1000)))} entries per second` : ''),
+    `Types: ${num(c.jpg)} JPEG, ${num(c.png)} PNG, ${num(c.img)} other pictures, ${num(c.heic)} HEIC, ${num(c.raw)} RAW, ${num(c.audio)} music or sound, ${num(c.video)} video, ${num(c.other)} other`
+  ];
+  if (r.stopped) lines.push(`Stopped by you after ${num(r.n)} entries.`);
+  if (r.errors) lines.push(`!${r.errors} folder(s) could not be read. First: ${r.firstErr}`);
+  return lines;
+}
+async function countStep(recursive) {
+  needDir();
+  imageList = []; audioList = []; photoIdx = -1;
+  const r = await scan(dir, recursive, $('p2'), true);
+  const lines = countLines(recursive ? `With all subfolders (without “${TEST_FOLDER}”)` : 'This folder', r);
+  setPart('s2', recursive ? 'all' : 'top', r.errors ? 'warn' : (r.stopped ? 'warn' : 'ok'), lines);
+}
+
+/* ---------- 3 photo ---------- */
+let photoIdx = -1, photoUrl = null;
+async function ensureImages(progEl) {
+  if (imageList.length) return;
+  needDir();
+  await scan(dir, false, progEl, true);
+  if (!imageList.length && !stopFlag) { imageList = []; audioList = []; await scan(dir, true, progEl, true); }
+  if (!imageList.length) throw new Note('No JPEG or PNG photo found in this folder or its subfolders.');
+}
+async function showPhoto(next) {
+  needDir(); await ensureImages($('p3'));
+  photoIdx = next && photoIdx >= 0 ? (photoIdx + 1) % imageList.length : 0;
+  const it = imageList[photoIdx];
+  const img = $('photo');
+  let file, tRead, tDec;
+  try {
+    let t = performance.now(); file = await it.h.getFile(); tRead = performance.now() - t;
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    photoUrl = URL.createObjectURL(file); img.src = photoUrl; img.hidden = false;
+    t = performance.now(); await img.decode(); tDec = performance.now() - t;
+  } catch (e) {
+    img.hidden = true;
+    setPart('s3', 'show', 'warn', [`!${it.path} could not be opened (${errText(e)}). Tap “Next photo”. (photo ${photoIdx + 1} of ${imageList.length} found)`]);
+    return;
+  }
+  setPart('s3', 'show', 'ok', [
+    `${it.path}: ${img.naturalWidth}×${img.naturalHeight} px, ${fmtBytes(file.size)} (photo ${photoIdx + 1} of ${imageList.length} found)`,
+    `Read ${Math.round(tRead)} ms · decode ${Math.round(tDec)} ms`
+  ]);
+}
+async function timeTen() {
+  needDir(); await ensureImages($('p3'));
+  const n = Math.min(10, imageList.length); const read = [], full = [], thumb = []; let first = '', bad = 0, firstBad = '';
+  for (let i = 0; i < n; i++) {
+    if (stopFlag) break;
+    $('p3').textContent = `Photo ${i + 1} of ${n}…`;
+    try {
+      let t = performance.now(); const f = await imageList[i].h.getFile(); read.push(performance.now() - t);
+      t = performance.now(); const b1 = await createImageBitmap(f); full.push(performance.now() - t);
+      if (!first) first = `${b1.width}×${b1.height} px`; b1.close();
+      t = performance.now(); const b2 = await createImageBitmap(f, { resizeWidth: 400, resizeQuality: 'medium' }); thumb.push(performance.now() - t); b2.close();
+    } catch (e) { bad++; if (!firstBad) firstBad = `${imageList[i].path}: ${errText(e)}`; }
+    await yieldUI();
+  }
+  const lines = [
+    `${full.length} photos (first: ${first || '–'}): read avg ${avg(read)} ms · full decode avg ${avg(full)} ms, max ${maxOf(full)} ms`,
+    `Thumbnail 400 px made on the tablet: avg ${avg(thumb)} ms, max ${maxOf(thumb)} ms`
+  ];
+  if (bad) lines.push(`!${bad} photo(s) could not be opened. First: ${firstBad}`);
+  setPart('s3', 'time', full.length && !bad ? 'ok' : 'warn', lines);
+}
+
+/* ---------- 4 write ---------- */
+async function sha256(buf) {
+  const d = await crypto.subtle.digest('SHA-256', buf);
+  return Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, '0')).join('');
+}
+async function testFolder() { return dir.getDirectoryHandle(TEST_FOLDER, { create: true }); }
+async function writeTest() {
+  needDir();
+  const sub = await testFolder(); const st = STAMP(); const lines = []; let state = 'ok';
+  const text = `Fotosorting tablet check ${TS()}\nUmlauts and symbols: äöüß ÄÖÜ € ✓\n` + 'x'.repeat(2000) + '\n';
+  let t = performance.now();
+  const fh = await sub.getFileHandle(`check-${st}.txt`, { create: true });
+  let w = await fh.createWritable(); await w.write(text); await w.close();
+  const tW = performance.now() - t; t = performance.now();
+  const back = await (await fh.getFile()).text(); const tR = performance.now() - t;
+  const same = back === text; if (!same) state = 'fail';
+  lines.push(`New text file: written in ${Math.round(tW)} ms, read back in ${Math.round(tR)} ms: ${same ? 'identical' : 'DIFFERENT'}`);
+  try {
+    w = await fh.createWritable(); await w.write('short'); await w.close();
+    const b2 = await (await fh.getFile()).text();
+    if (b2 === 'short') lines.push('Overwrite the same file with shorter text: OK');
+    else { lines.push(`!Overwrite the same file: read back ${b2.length} characters instead of 5`); if (state === 'ok') state = 'warn'; }
+  } catch (e) { lines.push('!Overwrite the same file: ' + errText(e)); if (state === 'ok') state = 'warn'; }
+  const data = new Uint8Array(1048576);
+  for (let o = 0; o < data.length; o += 65536) crypto.getRandomValues(data.subarray(o, o + 65536));
+  const h1 = await sha256(data);
+  t = performance.now();
+  const bh = await sub.getFileHandle(`check-${st}.bin`, { create: true });
+  w = await bh.createWritable(); await w.write(data); await w.close();
+  const tW2 = performance.now() - t; t = performance.now();
+  const h2 = await sha256(await (await bh.getFile()).arrayBuffer()); const tR2 = performance.now() - t;
+  if (h1 !== h2) state = 'fail';
+  lines.push(`1 MB file: written in ${Math.round(tW2)} ms, read back in ${Math.round(tR2)} ms, checksum ${h1 === h2 ? 'identical' : 'DIFFERENT'}`);
+  let n = 0; for await (const e of sub.values()) n++;
+  lines.push(`The folder “${TEST_FOLDER}” now holds ${n} entries.`);
+  setPart('s4', 'write', state, lines);
+}
+
+/* ---------- 5 voice and music ---------- */
+let voiceUrl = null, musicUrl = null;
+function showConfirm(id, on = true) { $(id).classList.toggle('show', on); }
+async function recordVoice() {
+  if (!api.mic) throw new Error('No microphone access in this browser (getUserMedia is missing).');
+  if (!api.recorder) throw new Error('No recorder in this browser (MediaRecorder is missing).');
+  showConfirm('c5voice', false); dropPart('s5', 'voiceConf');
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+  let blob;
+  try {
+    const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    const chunks = []; rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    const stopped = new Promise(r => { rec.onstop = r; });
+    rec.start();
+    for (let s = 3; s > 0; s--) { $('p5').textContent = `Recording… speak now (${s})`; await sleep(1000); }
+    rec.stop(); await stopped;
+    blob = new Blob(chunks, { type: rec.mimeType || mime || 'audio/webm' });
+  } finally { stream.getTracks().forEach(t => t.stop()); $('p5').textContent = ''; }
+  const lines = [`Voice: recorded ${fmtBytes(blob.size)} as ${blob.type || '(unknown type)'}.`];
+  const a = $('voiceAudio');
+  if (voiceUrl) URL.revokeObjectURL(voiceUrl);
+  voiceUrl = URL.createObjectURL(blob); a.src = voiceUrl; a.hidden = false;
+  try { await a.play(); lines.push('Voice: playing it back now.'); }
+  catch (e) { lines.push('!Voice: automatic playback refused (' + errText(e) + '). Press ▶ in the player.'); }
+  let state = blob.size > 0 ? 'ok' : 'fail';
+  if (dir) {
+    try {
+      const ext = /mp4/.test(blob.type) ? 'm4a' : /ogg/.test(blob.type) ? 'ogg' : 'webm';
+      const name = `voice-${STAMP()}.${ext}`;
+      const fh = await (await testFolder()).getFileHandle(name, { create: true });
+      const w = await fh.createWritable(); await w.write(blob); await w.close();
+      const size = (await fh.getFile()).size;
+      lines.push(`Voice: saved as ${TEST_FOLDER}/${name}, ${size === blob.size ? 'size checked' : 'SIZE DIFFERS'}.`);
+      if (size !== blob.size) state = 'fail';
+    } catch (e) { lines.push('!Voice: saving to the disk failed: ' + errText(e)); state = 'fail'; }
+  } else lines.push('Voice: not saved, no folder picked (step 1).');
+  setPart('s5', 'voice', state, lines);
+  showConfirm('c5voice');
+}
+async function playMusic() {
+  needDir();
+  showConfirm('c5music', false); dropPart('s5', 'musicConf');
+  if (!audioList.length) {
+    await scan(dir, false, $('p5'), true);
+    if (!audioList.length && !stopFlag) { imageList = []; audioList = []; await scan(dir, true, $('p5'), true); }
+  }
+  if (!audioList.length) throw new Note('No music file (MP3, M4A, AAC, OGG, WAV, FLAC) found in this folder or its subfolders.');
+  const it = audioList[0];
+  const f = await it.h.getFile();
+  const m = $('musicAudio');
+  if (musicUrl) URL.revokeObjectURL(musicUrl);
+  musicUrl = URL.createObjectURL(f); m.src = musicUrl; m.hidden = false;
+  const meta = new Promise(r => { m.onloadedmetadata = () => r(m.duration); m.onerror = () => r(NaN); setTimeout(() => r(NaN), 5000); });
+  const lines = [];
+  let state = 'ok';
+  try { await m.play(); }
+  catch (e) { lines.push('!Music: playback refused (' + errText(e) + ').'); state = 'fail'; }
+  const dur = await meta;
+  lines.unshift(`Music: “${it.path}”, ${fmtBytes(f.size)}, ${isFinite(dur) ? Math.round(dur) + ' s long' : 'length unknown'}${state === 'ok' ? ', playing.' : '.'}`);
+  setPart('s5', 'music', state, lines);
+  if (state === 'ok') showConfirm('c5music');
+}
+function stopMusic() { const m = $('musicAudio'); m.pause(); }
+function confirmAnswer(step, part, boxId, yes, yesText, noText) {
+  setPart(step, part, yes ? 'ok' : 'warn', [yes ? yesText : '!' + noText]);
+  showConfirm(boxId, false);
+}
+
+/* ---------- 6 slideshow helpers ---------- */
+let wakeLock = null, wakeTimer = null;
+async function fullscreenTest() {
+  const el = document.documentElement;
+  if (!api.fullscreen) throw new Error('Fullscreen is not available here.');
+  await el.requestFullscreen({ navigationUI: 'hide' });
+  const ov = $('fsov'); ov.style.display = 'grid';
+  try {
+    for (let s = 5; s > 0; s--) { ov.textContent = `Fullscreen works.\nBack in ${s} s`; await sleep(1000); }
+  } finally {
+    ov.style.display = 'none';
+    if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  }
+  setPart('s6', 'fs', 'ok', ['Fullscreen: OK (5 s).']);
+}
+async function wakeTest() {
+  if (!api.wakeLock) throw new Error('Screen wake lock is not available here.');
+  if (wakeLock) { await wakeLock.release().catch(() => {}); wakeLock = null; }
+  clearInterval(wakeTimer); showConfirm('c6', false); dropPart('s6', 'wakeConf');
+  wakeLock = await navigator.wakeLock.request('screen');
+  const lock = wakeLock; const started = Date.now(); const end = started + 180000;
+  let releasedAt = '';
+  lock.addEventListener('release', () => { releasedAt = TS(); });
+  setPart('s6', 'wake', 'ok', ['Screen on: wake lock active for 3 minutes. Put the tablet down and watch the screen.']);
+  $('p6').dataset.keep = '1';
+  wakeTimer = setInterval(async () => {
+    const left = Math.ceil((end - Date.now()) / 1000);
+    if (left > 0 && !releasedAt) { $('p6').textContent = `Screen stays on… ${left} s`; return; }
+    clearInterval(wakeTimer); $('p6').dataset.keep = ''; $('p6').textContent = '';
+    if (!releasedAt) { await lock.release().catch(() => {}); setPart('s6', 'wake', 'ok', ['Screen on: wake lock held for 3 minutes.']); }
+    else setPart('s6', 'wake', 'warn', [`!Screen on: the browser released the wake lock early at ${releasedAt} (after ${Math.round((Date.now() - started) / 1000)} s; the page was probably hidden).`]);
+    if (wakeLock === lock) wakeLock = null;
+    showConfirm('c6');
+  }, 1000);
+}
+
+/* ---------- 7 access after restart ---------- */
+let accessLog = [];
+async function probeRead(h) {
+  const t = performance.now();
+  try { for await (const e of h.values()) { void e; break; } return `ok (${Math.round(performance.now() - t)} ms)`; }
+  catch (e) { return 'FAILED: ' + errText(e); }
+}
+function logLine(x) {
+  return `${x.t} · ${x.mode} · ${x.online ? 'online' : 'offline'} · ${x.event} · access: ${x.state}${x.read ? ' · read: ' + x.read : ''}`;
+}
+async function addLog(entry) {
+  const x = Object.assign({ t: TS(), mode: modeText(), online: navigator.onLine }, entry);
+  accessLog.push(x); if (accessLog.length > 200) accessLog = accessLog.slice(-200);
+  try { await kvSet('log', accessLog); } catch (e) { recordErr('access log not saved: ' + errText(e)); }
+  renderAccess();
+}
+function renderAccess() {
+  $('accessLog').textContent = accessLog.length ? accessLog.map(logLine).join('\n') : 'No entries yet.';
+  const iPick = accessLog.map(x => x.event).lastIndexOf('picked');
+  let st = 'idle', lines;
+  if (iPick < 0) lines = ['No folder picked yet (step 1).'];
+  else {
+    const after = accessLog.slice(iPick + 1);
+    const opens = after.filter(x => x.event === 'opened');
+    if (!opens.length) lines = ['Now close Chrome and open this page again (see 1 and 2).'];
+    else {
+      const kept = opens.filter(x => x.state === 'granted' && /^ok/.test(x.read || '')).length;
+      const tap = opens.filter(x => x.state === 'prompt').length;
+      const lost = opens.length - kept - tap;
+      const restored = after.filter(x => x.event === 'restore tap' && x.state === 'granted').length;
+      lines = [`Reopened ${opens.length}×: access kept ${kept}×, one tap needed ${tap}×, lost or unreadable ${lost}×.`];
+      if (restored) lines.push(`“Restore access” worked ${restored}×.`);
+      st = lost ? 'fail' : tap ? 'warn' : 'ok';
+    }
+    const checks = after.filter(x => x.event === 'check now');
+    if (checks.length) lines.push(`Last “Check access now”: ${checks[checks.length - 1].state}, read ${checks[checks.length - 1].read}.`);
+  }
+  setPart('s7', 'eval', st, lines);
+}
+async function initAccess() {
+  try { accessLog = (await kvGet('log')) || []; } catch (e) { accessLog = []; recordErr('access log not readable: ' + errText(e)); }
+  let h = null, stateText;
+  try { h = await kvGet('dir'); } catch (e) { stateText = 'stored folder not readable: ' + errText(e); }
+  if (!h) { await addLog({ event: 'opened', state: stateText || 'no folder stored' }); return; }
+  dir = h;
+  const perm = await safePerm(h);
+  await addLog({ event: 'opened', state: perm, read: (perm === 'granted' || perm.startsWith('unknown')) ? await probeRead(h) : '' });
+  $('bRestore').hidden = perm !== 'prompt';
+  if (perm === 'granted') setPart('s1', 'pick', 'ok', [`Folder “${h.name || '(test folder)'}” remembered from ${await kvGet('dirPickedAt').catch(() => '?') || '?'}; access granted.`]);
+  else setPart('s1', 'pick', 'warn', [`Folder “${h.name || '(test folder)'}” remembered, access: ${perm}. Tap “Restore access” in step 7 or pick it again.`]);
+}
+async function restoreAccess() {
+  if (!dir) throw new Note('No folder remembered. Pick one in step 1.');
+  const p = dir.requestPermission({ mode: 'readwrite' });
+  const r = await p;
+  await addLog({ event: 'restore tap', state: r, read: r === 'granted' ? await probeRead(dir) : '' });
+  $('bRestore').hidden = r === 'granted';
+  if (r === 'granted') setPart('s1', 'pick', 'ok', [`Folder “${dir.name || '(test folder)'}”: access restored with one tap.`]);
+}
+async function checkNow() {
+  if (!dir) throw new Note('No folder remembered. Pick one in step 1.');
+  const perm = await safePerm(dir);
+  await addLog({ event: 'check now', state: perm, read: await probeRead(dir) });
+  $('bRestore').hidden = perm !== 'prompt';
+}
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('bInstall').hidden = false; });
+window.addEventListener('appinstalled', () => { addLog({ event: 'installed as app', state: '–' }); $('bInstall').hidden = true; });
+async function installApp() {
+  if (!installEvt) { $('p7').textContent = 'Chrome offers no install right now. Use the Chrome menu ⋮ → “Add to home screen”.'; return; }
+  const ev = installEvt; installEvt = null; $('bInstall').hidden = true;
+  ev.prompt();
+  const r = await ev.userChoice;
+  await addLog({ event: 'install prompt', state: r.outcome });
+}
+
+/* ---------- 8 many files ---------- */
+async function manyFiles() {
+  needDir();
+  const n = Number($('nfiles').value);
+  const sub = await (await testFolder()).getDirectoryHandle(`many-files-${n}-${STAMP()}`, { create: true });
+  const payload = new Uint8Array(1024).fill(70);
+  let t0 = performance.now(), written = 0;
+  for (let i = 0; i < n; i++) {
+    if (stopFlag) break;
+    const fh = await sub.getFileHandle(`file-${String(i).padStart(5, '0')}.txt`, { create: true });
+    const w = await fh.createWritable(); await w.write(payload); await w.close(); written++;
+    if (written % 20 === 0) {
+      const el = (performance.now() - t0) / 1000;
+      $('p8').textContent = `Writing ${num(written)} of ${num(n)}… ${Math.round(el)} s, about ${Math.round((n - written) * el / written)} s left`;
+      await yieldUI();
+    }
+  }
+  const tW = performance.now() - t0;
+  t0 = performance.now(); let cnt = 0;
+  for await (const e of sub.values()) { void e; cnt++; if (cnt % 500 === 0) { $('p8').textContent = `Counting… ${num(cnt)}`; await yieldUI(); } }
+  const tC = performance.now() - t0;
+  let readLine = 'Read one file at random: skipped (nothing written).', readOk = written === 0;
+  if (written) {
+    const k = Math.floor(Math.random() * written);
+    const t = performance.now();
+    const f = await (await sub.getFileHandle(`file-${String(k).padStart(5, '0')}.txt`)).getFile();
+    readOk = f.size === 1024;
+    readLine = `Read file ${k + 1} at random: ${readOk ? 'OK' : 'WRONG SIZE'} in ${Math.round(performance.now() - t)} ms.`;
+  }
+  const stopped = written < n;
+  setPart('s8', 'many', (cnt === written && readOk) ? (stopped ? 'warn' : 'ok') : 'fail', [
+    `Wrote ${num(written)} of ${num(n)} files (1 KB each) in ${secs(tW)} s${written ? ` · ${Math.round(tW / written)} ms per file` : ''}${stopped ? ' · stopped by you' : ''}`,
+    `Counted that folder: ${num(cnt)} entries in ${secs(tC)} s.`,
+    readLine,
+    `Folder: ${TEST_FOLDER}/${sub.name}`
+  ]);
+}
+async function countBig() {
+  let h;
+  if (SELFTEST) h = dir || await navigator.storage.getDirectory();
+  else {
+    if (!api.folder) throw new Error('This browser cannot open folders.');
+    h = await window.showDirectoryPicker({ id: 'fotosorting-big', mode: 'read' });
+  }
+  const r = await scan(h, false, $('p8'), false);
+  setPart('s8', 'big', r.errors ? 'warn' : (r.stopped ? 'warn' : 'ok'), countLines(`Big folder “${h.name || '(test folder)'}” (only read)`, r));
+}
+
+/* ---------- 9 report ---------- */
+function reportText() {
+  const L = [];
+  L.push(`FOTOSORTING TABLET CHECK ${VERSION} · report ${TS()}`);
+  L.push(`Device: ${dev.model || '?'} · Android ${dev.android} · Chrome ${dev.chrome} · screen ${dev.screen} · ${modeText()} · ${navigator.onLine ? 'online' : 'offline'} · ${location.host || 'local'}${SELFTEST ? ' · SELFTEST' : ''}`);
+  L.push(`Available: folder ${api.folder ? 'yes' : 'NO'} · microphone ${api.mic ? 'yes' : 'NO'} · recorder ${api.recorder ? 'yes' : 'NO'} · wake lock ${api.wakeLock ? 'yes' : 'NO'} · fullscreen ${api.fullscreen ? 'yes' : 'NO'} · storage kept: ${dev.persisted}`);
+  STEP_IDS.forEach((id, i) => {
+    L.push(`${i + 1} ${STEP_NAMES[id]}: ${LABEL[overall(id)]}`);
+    stepLines(id).forEach(l => L.push('   ' + (l.startsWith('!') ? '!! ' + l.slice(1) : l)));
+  });
+  L.push('Access log:');
+  (accessLog.length ? accessLog.slice(-40) : []).forEach(x => L.push('   ' + logLine(x)));
+  L.push(`Page errors: ${pageErrors.length ? pageErrors.join(' | ') : 'none'}`);
+  return L.join('\n');
+}
+let reportPending = false;
+function renderReport() {
+  if (reportPending) return;
+  reportPending = true;
+  setTimeout(() => { reportPending = false; $('report').value = reportText(); }, 50);
+}
+async function copyReport() {
+  const text = reportText(); $('report').value = text;
+  try { await navigator.clipboard.writeText(text); $('p9').textContent = 'Copied. Paste it into the chat with Claude.'; }
+  catch (e) { const ta = $('report'); ta.focus(); ta.select(); $('p9').textContent = `Copying was refused (${errText(e)}). The text is selected: long-press it and choose “Copy”.`; }
+}
+async function saveReport() {
+  if (busy) return;
+  if (!dir) { $('p9').textContent = 'Pick a folder first (step 1).'; return; }
+  try {
+    const name = `report-${STAMP()}.txt`;
+    const fh = await (await testFolder()).getFileHandle(name, { create: true });
+    const w = await fh.createWritable(); await w.write(reportText()); await w.close();
+    $('p9').textContent = `Saved as ${TEST_FOLDER}/${name} on the disk.`;
+  } catch (e) { $('p9').textContent = 'Saving failed: ' + errText(e); }
+}
+
+/* ---------- buttons ---------- */
+const ACT = {
+  pick: () => run('s1', pickFolder),
+  count: () => run('s2', () => countStep(false)),
+  countAll: () => run('s2', () => countStep(true)),
+  stop: () => { stopFlag = true; },
+  photo: () => run('s3', () => showPhoto(false)),
+  next: () => run('s3', () => showPhoto(true)),
+  time10: () => run('s3', timeTen),
+  write: () => run('s4', writeTest),
+  voice: () => run('s5', recordVoice),
+  music: () => run('s5', playMusic),
+  musicStop: stopMusic,
+  voiceYes: () => confirmAnswer('s5', 'voiceConf', 'c5voice', true, 'You heard your voice.', 'You did NOT hear your voice.'),
+  voiceNo: () => confirmAnswer('s5', 'voiceConf', 'c5voice', false, 'You heard your voice.', 'You did NOT hear your voice.'),
+  musicYes: () => confirmAnswer('s5', 'musicConf', 'c5music', true, 'You heard the music.', 'You did NOT hear the music.'),
+  musicNo: () => confirmAnswer('s5', 'musicConf', 'c5music', false, 'You heard the music.', 'You did NOT hear the music.'),
+  fullscreen: () => run('s6', fullscreenTest),
+  wake: () => run('s6', wakeTest),
+  wakeYes: () => confirmAnswer('s6', 'wakeConf', 'c6', true, 'The screen stayed on.', 'The screen did NOT stay on.'),
+  wakeNo: () => confirmAnswer('s6', 'wakeConf', 'c6', false, 'The screen stayed on.', 'The screen did NOT stay on.'),
+  checkNow: () => run('s7', checkNow),
+  restore: () => run('s7', restoreAccess),
+  install: installApp,
+  many: () => run('s8', manyFiles),
+  big: () => run('s8', countBig),
+  copy: copyReport,
+  saveReport: saveReport
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]');
+  if (!b || b.disabled) return;
+  const f = ACT[b.dataset.act];
+  if (f) Promise.resolve().then(f).catch(err => recordErr(errText(err)));
+});
+
+/* ---------- start ---------- */
+(async () => {
+  $('ver').textContent = VERSION + (SELFTEST ? ' · selftest' : '');
+  STEP_IDS.forEach(renderStep);
+  await deviceInfo();
+  if (!api.folder && !SELFTEST) setPart('s1', 'pick', 'fail', ['!This browser cannot open folders (showDirectoryPicker is missing). Chrome 132 or newer is needed.']);
+  await initAccess();
+  STEP_IDS.forEach(renderStep);
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(e => recordErr('service worker: ' + errText(e)));
+  }
+})().catch(e => recordErr('start: ' + errText(e)));
+</script>
+</body>
+</html>
