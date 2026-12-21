@@ -1,0 +1,60 @@
+name: Preparation tool for Windows
+
+# Builds the self-contained preparation tool for Marc's PC (embedded Python with Pillow
+# and pillow-heif, nothing installed system-wide), tests it on Windows with drawn sample
+# pictures (umlauts, a path over 260 characters, HEIC, a second run that must change
+# nothing), and keeps the zip as a build artifact.
+on:
+  push:
+    branches: [main]
+    paths: ["prep/**", "tests/make_synthetic_source.py", ".github/workflows/prep-windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      PYVER: "3.13.1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Embedded Python with Pillow and pillow-heif
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force bundle\python | Out-Null
+          Invoke-WebRequest "https://www.python.org/ftp/python/$env:PYVER/python-$env:PYVER-embed-amd64.zip" -OutFile embed.zip
+          Expand-Archive embed.zip -DestinationPath bundle\python
+          python -m pip install --only-binary=:all: --target bundle\python\Lib\site-packages pillow==13.0.0 pillow-heif==1.9.0
+          $pth = Get-ChildItem bundle\python\python3*._pth | Select-Object -First 1
+          Add-Content $pth.FullName "Lib\site-packages"
+          Copy-Item prep\fotosorting_prep.py bundle\
+          Copy-Item prep\Prepare-disk.bat bundle\
+          bundle\python\python.exe -c "import PIL, pillow_heif, sys; print(sys.version, PIL.__version__, pillow_heif.__version__)"
+      - name: Test on Windows with drawn sample pictures
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install pillow==13.0.0 pillow-heif==1.9.0
+          python tests\make_synthetic_source.py C:\t\src
+          bundle\python\python.exe bundle\fotosorting_prep.py --source C:\t\src --target C:\t\dst --yes
+          if ($LASTEXITCODE -ne 0) { throw "first run ended with $LASTEXITCODE" }
+          bundle\python\python.exe bundle\fotosorting_prep.py --source C:\t\src --target C:\t\dst --yes
+          if ($LASTEXITCODE -ne 0) { throw "second run ended with $LASTEXITCODE" }
+          $cat = Get-ChildItem C:\t\dst\Fotosorting-Daten\catalog\catalog-*.json
+          if ($cat.Count -ne 1) { throw "expected one catalog after two runs, found $($cat.Count)" }
+          python -c "import json,sys; c=json.load(open(r'$($cat[0].FullName)',encoding='utf-8')); s=c['stats']; print(s); deep=[i for i in c['items'] if len(i[1])>150]; print('long paths in catalog:', len(deep)); sys.exit(0 if s['photos']>=55 and s['undated']>=4 and deep else 1)"
+          Get-ChildItem -Recurse C:\t\dst\Fotos | Measure-Object | Select-Object Count
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path bundle\* -DestinationPath fotosorting-prep-win64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fotosorting-prep-win64
+          path: fotosorting-prep-win64.zip
+          retention-days: 30

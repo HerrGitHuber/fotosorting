@@ -472,18 +472,22 @@ class Job:
         tgt_real = os.path.realpath(self.target)
         found = []
         skipped = {"junk": 0, "other": []}
-        for root, dirs, files in os.walk(self.source):
-            dirs[:] = sorted(d for d in dirs if os.path.realpath(os.path.join(root, d)) != tgt_real and d != DATA
+        # on Windows walk with the long-path prefix, so deep folders are never skipped silently
+        walk_root = ("\\\\?\\" + os.path.abspath(self.source)) if os.name == "nt" else self.source
+        def unreadable(err):
+            skipped["other"].append(f"{getattr(err, 'filename', '?')}  (folder cannot be read)")
+        for root, dirs, files in os.walk(walk_root, onerror=unreadable):
+            dirs[:] = sorted(d for d in dirs if os.path.realpath(os.path.join(root, d)).replace("\\\\?\\", "") != tgt_real and d != DATA
                              and not d.startswith("$") and d.lower() != "system volume information")
             for fn in sorted(files):
                 full = os.path.join(root, fn)
-                rel = os.path.relpath(full, self.source).replace("\\", "/")
+                rel = os.path.relpath(full, walk_root).replace("\\", "/")
                 k = classify(fn)
                 if k == "junk":
                     skipped["junk"] += 1
                     continue
                 try:
-                    st = os.stat(lp(full))
+                    st = os.stat(full)
                 except OSError:
                     skipped["other"].append(rel + "  (cannot be read)")
                     continue
