@@ -23,6 +23,7 @@ import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.MimeTypeMap;
 import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -58,6 +59,8 @@ public class MainActivity extends Activity {
     private static final String EXT_AUTHORITY = "com.android.externalstorage.documents";
     private static final int REQ_PICK = 41;
     private static final int REQ_MIC = 42;
+    private static final int REQ_FILES = 43;
+    private ValueCallback<Uri[]> pendingFiles = null;
     private static final String[] DOC_COLUMNS = {
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
@@ -107,6 +110,24 @@ public class MainActivity extends Activity {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(() -> handlePermission(request));
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (pendingFiles != null) pendingFiles.onReceiveValue(null);
+                pendingFiles = callback;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("image/*");
+                i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                try {
+                    startActivityForResult(Intent.createChooser(i, null), REQ_FILES);
+                } catch (Exception e) {
+                    pendingFiles = null;
+                    callback.onReceiveValue(null);
+                    return false;
+                }
+                return true;
             }
         });
         web.addJavascriptInterface(new Bridge(), "FotosortingNative");
@@ -337,6 +358,23 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_FILES) {
+            ValueCallback<Uri[]> cb = pendingFiles;
+            pendingFiles = null;
+            if (cb == null) return;
+            Uri[] result = null;
+            if (resultCode == RESULT_OK && data != null) {
+                if (data.getClipData() != null) {
+                    int n = data.getClipData().getItemCount();
+                    result = new Uri[n];
+                    for (int k = 0; k < n; k++) result[k] = data.getClipData().getItemAt(k).getUri();
+                } else if (data.getData() != null) {
+                    result = new Uri[]{data.getData()};
+                }
+            }
+            cb.onReceiveValue(result);
+            return;
+        }
         if (requestCode != REQ_PICK) return;
         if (resultCode != RESULT_OK || data == null || data.getData() == null) {
             finishPick(false, null, "cancelled");

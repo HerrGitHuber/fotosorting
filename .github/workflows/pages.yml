@@ -33,18 +33,29 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
-      - name: Build the Android app (the web pages travel inside it)
+      - name: Build the Android app "Meine Bilder" (the web pages travel inside it)
         id: apk
         continue-on-error: true
         env:
           VERSION_CODE: ${{ github.run_number }}
-          VERSION_NAME: 0.1.${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+          KEYSTORE_B64: ${{ secrets.FOTOSORTING_KEYSTORE }}
+          SIGN_STORE_PASSWORD: ${{ secrets.FOTOSORTING_KEYSTORE_PASSWORD }}
         run: |
-          mkdir -p android/app/src/main/assets/www
+          mkdir -p android/app/src/main/assets/www site/apk
           cp -r site/. android/app/src/main/assets/www/
-          gradle -p android --no-daemon --stacktrace assembleCheckDebug
-          mkdir -p site/apk
-          cp android/app/build/outputs/apk/check/debug/app-check-debug.apk site/apk/fotosorting-tablet-check.apk
+          rm -rf android/app/src/main/assets/www/apk
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export SIGN_STORE="$RUNNER_TEMP/release.jks"
+            gradle -p android --no-daemon --stacktrace assembleAppRelease
+            cp android/app/build/outputs/apk/app/release/app-app-release.apk site/apk/meine-bilder.apk
+            echo "signed with the fixed key" > site/apk/key.txt
+          else
+            gradle -p android --no-daemon --stacktrace assembleAppDebug
+            cp android/app/build/outputs/apk/app/debug/app-app-debug.apk site/apk/meine-bilder.apk
+            echo "debug key (changes with every build): test only" > site/apk/key.txt
+          fi
           ls -l site/apk
       - name: Configure Pages
         uses: actions/configure-pages@v5

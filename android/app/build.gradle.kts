@@ -14,9 +14,34 @@ android {
         versionName = System.getenv("VERSION_NAME") ?: "0.1-local"
     }
 
-    // "check" is the tablet check (its own app next to the real one later)
+    // A fixed key keeps updates installable over her app (and its disk access).
+    // It is never in the repository: GitHub hands it to the build as a secret.
+    val storePath = System.getenv("SIGN_STORE")
+    signingConfigs {
+        if (storePath != null) {
+            create("release") {
+                storeFile = file(storePath)
+                storePassword = System.getenv("SIGN_STORE_PASSWORD")
+                keyAlias = System.getenv("SIGN_KEY_ALIAS") ?: "fotosorting"
+                keyPassword = System.getenv("SIGN_KEY_PASSWORD") ?: System.getenv("SIGN_STORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            if (storePath != null) signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
+    // "app" is her app "Meine Bilder"; "check" was the tablet check of 21.12.2026
     flavorDimensions += "kind"
     productFlavors {
+        create("app") {
+            dimension = "kind"
+            resValue("string", "app_name", "Meine Bilder")
+            buildConfigField("String", "START_PAGE", "\"www/app/index.html\"")
+        }
         create("check") {
             dimension = "kind"
             applicationIdSuffix = ".check"
