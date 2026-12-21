@@ -1,6 +1,9 @@
 name: Deploy site to GitHub Pages
 
 # Publishes the folder "site" on every push to main (and on demand).
+# Two jobs on purpose: on 21.12.2026 a single job failed three times because
+# deploy-pages looked for the artifact a moment after the upload and found none;
+# the job boundary gives GitHub the time to list it.
 on:
   push:
     branches: [main]
@@ -16,11 +19,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Check out
         uses: actions/checkout@v4
@@ -30,6 +30,14 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
