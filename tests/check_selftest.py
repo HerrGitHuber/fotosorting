@@ -106,6 +106,14 @@ def click(page, act, scope=None):
     page.wait_for_timeout(60)
 
 
+def record(page, ms):
+    click(page, "voice")
+    page.wait_for_function("() => recState && recState.ready", timeout=15000)
+    page.wait_for_timeout(ms)
+    click(page, "voice")
+    wait_idle(page, 20000)
+
+
 def badge(page, sid):
     return page.locator(f"#{sid} .badge").inner_text()
 
@@ -183,12 +191,19 @@ def planned_path(browser, url):
     click(page, "write"); wait_idle(page)
     t = lines(page, "s4")
     check(badge(page, "s4") == "OK" and t.count("identical") == 2 and "shorter text: OK" in t, "4 write and read back")
-    click(page, "voice"); wait_idle(page, 20000)
+    record(page, 2500)
     t = lines(page, "s5")
-    check("Voice: recorded" in t and "saved as fotosorting-check/voice-" in t and "size checked" in t, "5 voice recorded and saved")
-    check(page.locator("#c5voice").is_visible(), "5 voice question shown")
-    click(page, "voiceYes"); page.wait_for_timeout(100)
-    check("You heard your voice." in lines(page, "s5"), "5 voice answer recorded")
+    check("Voice, filters off:" in t and "Saved as fotosorting-check/voice-" in t and "filters-off.webm" in t and "size checked" in t, "5 voice (filters off) recorded and saved")
+    check("echo cancellation off" in t and "shorter than the time recorded" not in t, "5 filters off applied, playable length complete")
+    check(page.locator("#c5voice").is_visible(), "5 rating question shown")
+    click(page, "voiceGood"); page.wait_for_timeout(100)
+    check("Your rating, filters off: sounds good." in lines(page, "s5"), "5 rating recorded")
+    page.select_option("#vfilter", "on")
+    record(page, 1500)
+    t = lines(page, "s5")
+    check("Voice, filters on:" in t and "echo cancellation on" in t, "5 voice (filters on) recorded")
+    click(page, "voicePoor"); page.wait_for_timeout(100)
+    check("Your rating, filters on: sounds POOR." in lines(page, "s5") and badge(page, "s5") == "check", "5 poor rating marks the step for checking")
     click(page, "music"); wait_idle(page, 20000)
     t = lines(page, "s5")
     check("Music: “Musik/test-tone.wav”" in t and "3 s long" in t, f"5 music found and playing")
@@ -207,9 +222,18 @@ def planned_path(browser, url):
     check("Big folder" in lines(page, "s8"), "8 count a big folder")
     click(page, "copy"); page.wait_for_timeout(300)
     clip = page.evaluate("() => navigator.clipboard.readText()")
-    check(clip.startswith("FOTOSORTING TABLET CHECK"), "9 copy report to clipboard")
-    click(page, "saveReport"); page.wait_for_timeout(500)
-    check("Saved as fotosorting-check/report-" in page.locator("#p9").inner_text(), "9 save report to the disk")
+    check(clip.startswith("FOTOSORTING TABLET CHECK v2"), "9 copy report to clipboard")
+    click(page, "share"); page.wait_for_timeout(300)
+    check(page.locator("#p9").inner_text() != "", "9 share answers (" + page.locator("#p9").inner_text()[:50] + ")")
+    # simulate the state after a restart: Chrome answers "prompt" until the person taps Allow
+    page.evaluate("""() => { let ok = false;
+      FileSystemHandle.prototype.queryPermission = async function () { return ok ? 'granted' : 'prompt'; };
+      FileSystemHandle.prototype.requestPermission = async function () { ok = true; return 'granted'; }; }""")
+    click(page, "saveReport"); page.wait_for_timeout(800)
+    check("Saved as “report.txt”" in page.locator("#p9").inner_text(), "9 save report asks for permission first, then saves report.txt")
+    check("restore tap · access: granted" in page.locator("#accessLog").inner_text(), "7 the permission request is logged")
+    head = page.evaluate("async () => (await (await (await navigator.storage.getDirectory()).getFileHandle('report.txt')).getFile()).text()")
+    check(head.startswith("FOTOSORTING TABLET CHECK v2"), "9 report.txt holds the report")
     invariants(page, "after planned path")
     OUT.mkdir(parents=True, exist_ok=True)
     page.screenshot(path=str(OUT / "portrait-after-run.png"), full_page=True)
@@ -223,11 +247,15 @@ def planned_path(browser, url):
     check(badge(page, "s7") == "OK" and badge(page, "s1") == "OK", "7 access kept after reload")
     click(page, "checkNow"); wait_idle(page)
     check("check now · access: granted · read: ok" in page.locator("#accessLog").inner_text(), "7 check access now")
+    check("identical" in lines(page, "s4") and "last result" in page.locator("#report").input_value(), "results kept after reload")
     click(page, "count"); wait_idle(page)
-    check(f"{EXPECT_TOP_FILES} files, 3 folders" in lines(page, "s2"), "2 after reload: counts include the new test folder")
+    check(f"{EXPECT_TOP_FILES + 1} files, 3 folders" in lines(page, "s2"), "2 after reload: counts include report.txt and the test folder")
     report = page.locator("#report").input_value()
     (OUT / "report-selftest.txt").write_text(report, encoding="utf-8")
     invariants(page, "after reload")
+    page.once("dialog", lambda d: d.accept())
+    click(page, "clear"); page.wait_for_timeout(500)
+    check(badge(page, "s4") == "not run" and "Results cleared." in page.locator("#p9").inner_text(), "9 clear results")
     ctx.close()
 
 
@@ -260,6 +288,11 @@ def random_runs(browser, url, seeds=(11, 23, 37), n=30):
             done.append(a)
             if a == "stop":
                 click(page, "stop", "s2")
+            elif a == "voice":
+                click(page, "voice"); page.wait_for_timeout(rnd.randrange(200, 1500))
+                if page.evaluate("() => !!recState"):
+                    page.wait_for_function("() => !recState || recState.ready", timeout=15000)
+                    click(page, "voice")
             else:
                 click(page, a)
                 if a in ("many", "countAll") and rnd.random() < 0.5:

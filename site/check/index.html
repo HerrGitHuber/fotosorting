@@ -51,6 +51,8 @@ ol.how { margin: 4px 0 12px 1.3em; padding: 0; color: var(--ink); }
 ol.how li { margin: 3px 0; }
 .log { font: 14px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; background: #f7f6f1; border: 1px solid var(--line); border-radius: 8px; padding: 8px; max-height: 280px; overflow: auto; margin-top: 10px; }
 textarea { width: 100%; min-height: 260px; margin-top: 10px; font: 13px/1.4 ui-monospace, Consolas, monospace; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: #fbfaf7; }
+.meter { height: 16px; margin-top: 10px; border-radius: 8px; background: #e6e1d6; overflow: hidden; }
+.meter div { height: 100%; width: 0; background: var(--ok); transition: width 60ms linear; }
 .fsov { position: fixed; inset: 0; z-index: 50; background: #111; color: #fff; display: none; place-items: center; text-align: center; font-size: 34px; white-space: pre-line; padding: 24px; }
 @media (orientation: landscape) and (min-width: 1100px) {
   main { grid-template-columns: 1fr 1fr; max-width: 1500px; align-items: start; }
@@ -69,8 +71,8 @@ textarea { width: 100%; min-height: 260px; margin-top: 10px; font: 13px/1.4 ui-m
 <main>
 <section class="box" id="s1">
   <h2><span class="num">1</span>Pick the photo folder on the USB disk<span class="badge">not run</span></h2>
-  <p class="what">Plug the disk in first. Pick a folder with a few photos and, if there is one, a music file. If the disk itself cannot be chosen, pick a folder on it. Confirm every question with “Allow”.</p>
-  <div class="row"><button data-act="pick">Pick folder</button></div>
+  <p class="what">Plug the disk in first. Pick a folder with a few photos; a music file may lie in it or in a subfolder (only for this test – the app keeps music in its own folder). If the disk itself cannot be chosen, pick a folder on it. Confirm every question with “Allow”.</p>
+  <div class="row"><button data-act="pick">Pick folder</button><button data-act="restore" class="restoreBtn" hidden>Restore access (1 tap)</button></div>
   <div class="progress" id="p1"></div>
   <div class="out"></div>
 </section>
@@ -102,11 +104,13 @@ textarea { width: 100%; min-height: 260px; margin-top: 10px; font: 13px/1.4 ui-m
 
 <section class="box" id="s5">
   <h2><span class="num">5</span>Voice and music<span class="badge">not run</span></h2>
-  <p class="what">Records 3 seconds from the microphone, plays it back and saves it next to the test files. “Play music” plays the first music file found in the folder.</p>
-  <div class="row"><button data-act="voice">Record 3 seconds</button><button data-act="music" class="secondary">Play music</button><button data-act="musicStop" data-always="1" class="secondary">Stop music</button></div>
+  <p class="what">Records until you tap “Stop recording” (at most 30 seconds), plays it back and saves it next to the test files. Speak the same sentence once with filters off and once with filters on, and rate each. “Play music” plays the first music file found.</p>
+  <div class="row"><label>Voice filters <select id="vfilter"><option value="off" selected>Off (clean)</option><option value="on">On (phone-call filters)</option></select></label><button data-act="voice" data-always="1" id="bVoice">Start recording</button></div>
+  <div class="meter" id="meter" hidden><div id="meterBar"></div></div>
+  <div class="row" style="margin-top:10px"><button data-act="music" class="secondary">Play music</button><button data-act="musicStop" data-always="1" class="secondary">Stop music</button></div>
   <div class="progress" id="p5"></div>
   <div class="out"></div>
-  <div class="confirm" id="c5voice">Did you hear your voice? <button data-act="voiceYes" data-always="1" class="secondary">Yes</button><button data-act="voiceNo" data-always="1" class="secondary">No</button></div>
+  <div class="confirm" id="c5voice">How did your voice sound? <button data-act="voiceGood" data-always="1" class="secondary">Good</button><button data-act="voicePoor" data-always="1" class="secondary">Poor</button><button data-act="voiceSilent" data-always="1" class="secondary">Nothing to hear</button></div>
   <div class="confirm" id="c5music">Did you hear the music? <button data-act="musicYes" data-always="1" class="secondary">Yes</button><button data-act="musicNo" data-always="1" class="secondary">No</button></div>
   <audio id="voiceAudio" controls hidden></audio>
   <audio id="musicAudio" controls hidden></audio>
@@ -131,7 +135,7 @@ textarea { width: 100%; min-height: 260px; margin-top: 10px; font: 13px/1.4 ui-m
     <li>Optional: install the page as an app (button below, or Chrome menu ⋮ → “Add to home screen”), open it from the home screen and repeat 1 and 2 there.</li>
     <li>Optional: switch on airplane mode and open the app from the home screen.</li>
   </ol>
-  <div class="row"><button data-act="checkNow">Check access now</button><button data-act="restore" id="bRestore" hidden>Restore access (1 tap)</button><button data-act="install" id="bInstall" class="secondary" hidden>Install as app</button></div>
+  <div class="row"><button data-act="checkNow">Check access now</button><button data-act="restore" class="restoreBtn" hidden>Restore access (1 tap)</button><button data-act="install" id="bInstall" class="secondary" hidden>Install as app</button></div>
   <div class="progress" id="p7"></div>
   <div class="out"></div>
   <div class="log" id="accessLog">No entries yet.</div>
@@ -147,8 +151,8 @@ textarea { width: 100%; min-height: 260px; margin-top: 10px; font: 13px/1.4 ui-m
 
 <section class="box wide" id="s9">
   <h2><span class="num">9</span>Report<span class="badge info">for Claude</span></h2>
-  <p class="what">Copy the report and paste it into the chat with Claude, or save it onto the disk.</p>
-  <div class="row"><button data-act="copy" data-always="1">Copy report</button><button data-act="saveReport" class="secondary">Save report to the disk</button></div>
+  <p class="what">“Share report” opens Android's share menu: send it to yourself (for example by e-mail or Quick Share) and paste it into the chat with Claude. “Save report” writes “report.txt” into the folder picked in step 1. Results are kept on the tablet until “Clear results”.</p>
+  <div class="row"><button data-act="share" data-always="1">Share report</button><button data-act="saveReport" class="secondary">Save report</button><button data-act="copy" data-always="1" class="secondary">Copy report</button><button data-act="clear" class="secondary">Clear results</button></div>
   <div class="progress" id="p9"></div>
   <textarea id="report" readonly></textarea>
 </section>
@@ -158,7 +162,7 @@ textarea { width: 100%; min-height: 260px; margin-top: 10px; font: 13px/1.4 ui-m
 
 <script>
 'use strict';
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SELFTEST = new URLSearchParams(location.search).has('selftest');
 const TEST_FOLDER = 'fotosorting-check';
 
@@ -230,8 +234,9 @@ function overall(id) {
   return best;
 }
 function stepLines(id) { const out = []; for (const p of steps[id].parts.values()) out.push(...p.lines); return out; }
-function setPart(id, part, st, lines) { steps[id].parts.set(part, { st, lines }); renderStep(id); }
-function dropPart(id, part) { steps[id].parts.delete(part); }
+function setPart(id, part, st, lines) { steps[id].parts.set(part, { st, lines, t: `${TS()} ${isStandalone() ? 'app' : 'tab'}` }); renderStep(id); saveStepsSoon(); }
+function dropPart(id, part) { if (steps[id].parts.delete(part)) saveStepsSoon(); }
+function lastTime(id) { let t = ''; for (const p of steps[id].parts.values()) if (p.t && p.t > t) t = p.t; return t; }
 
 function renderStep(id) {
   const box = $(id);
@@ -255,6 +260,25 @@ function renderChips() {
     c.title = LABEL[st];
     return c;
   }));
+}
+
+/* ---------- results kept on the tablet ---------- */
+// Step results survive closing the page, so a report can be sent later
+// (the tab and the installed app share this storage).
+let saveTimer = 0;
+function saveStepsSoon() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const data = {};
+    STEP_IDS.forEach(id => { data[id] = [...steps[id].parts.entries()].map(([k, v]) => [k, v.st, v.lines, v.t || '']); });
+    kvSet('steps', data).catch(e => recordErr('results not saved: ' + errText(e)));
+  }, 300);
+}
+async function restoreSteps() {
+  let data = null;
+  try { data = await kvGet('steps'); } catch (e) { return; }
+  if (!data) return;
+  STEP_IDS.forEach(id => (data[id] || []).forEach(([k, st, lines, t]) => steps[id].parts.set(k, { st, lines, t })));
 }
 
 /* ---------- busy guard ---------- */
@@ -282,6 +306,21 @@ let dir = null;
 function needDir() { if (!dir) throw new Note('Pick a folder first (step 1).'); }
 async function safePerm(h, mode = 'readwrite') {
   try { return await h.queryPermission({ mode }); } catch (e) { return 'unknown (' + errText(e) + ')'; }
+}
+function setRestoreVisible(on) { document.querySelectorAll('.restoreBtn').forEach(b => { b.hidden = !on; }); }
+// Every action that touches the folder calls this first, inside the tap: after a restart
+// Chrome may have set the permission back to "prompt", and reading or writing then
+// fails with NotAllowedError (v1 missed this when saving the report).
+async function ensureAccess(mode) {
+  needDir();
+  let p = await safePerm(dir, mode);
+  if (p === 'granted' || p.startsWith('unknown')) return;
+  if (p === 'prompt') {
+    p = await dir.requestPermission({ mode });
+    await addLog({ event: 'restore tap', state: p, read: p === 'granted' ? await probeRead(dir) : '' });
+    if (p === 'granted') { setRestoreVisible(false); return; }
+  }
+  throw new Note(`No permission to ${mode === 'read' ? 'read' : 'write to'} “${dir.name || 'the folder'}” (${p}). Tap “Restore access (1 tap)” or pick the folder again in step 1.`);
 }
 
 /* ---------- device ---------- */
@@ -383,7 +422,7 @@ function countLines(title, r) {
   return lines;
 }
 async function countStep(recursive) {
-  needDir();
+  await ensureAccess('read');
   imageList = []; audioList = []; photoIdx = -1;
   const r = await scan(dir, recursive, $('p2'), true);
   const lines = countLines(recursive ? `With all subfolders (without “${TEST_FOLDER}”)` : 'This folder', r);
@@ -400,7 +439,7 @@ async function ensureImages(progEl) {
   if (!imageList.length) throw new Note('No JPEG or PNG photo found in this folder or its subfolders.');
 }
 async function showPhoto(next) {
-  needDir(); await ensureImages($('p3'));
+  await ensureAccess('read'); await ensureImages($('p3'));
   photoIdx = next && photoIdx >= 0 ? (photoIdx + 1) % imageList.length : 0;
   const it = imageList[photoIdx];
   const img = $('photo');
@@ -421,7 +460,7 @@ async function showPhoto(next) {
   ]);
 }
 async function timeTen() {
-  needDir(); await ensureImages($('p3'));
+  await ensureAccess('read'); await ensureImages($('p3'));
   const n = Math.min(10, imageList.length); const read = [], full = [], thumb = []; let first = '', bad = 0, firstBad = '';
   for (let i = 0; i < n; i++) {
     if (stopFlag) break;
@@ -449,7 +488,7 @@ async function sha256(buf) {
 }
 async function testFolder() { return dir.getDirectoryHandle(TEST_FOLDER, { create: true }); }
 async function writeTest() {
-  needDir();
+  await ensureAccess('readwrite');
   const sub = await testFolder(); const st = STAMP(); const lines = []; let state = 'ok';
   const text = `Fotosorting tablet check ${TS()}\nUmlauts and symbols: äöüß ÄÖÜ € ✓\n` + 'x'.repeat(2000) + '\n';
   let t = performance.now();
@@ -483,45 +522,116 @@ async function writeTest() {
 /* ---------- 5 voice and music ---------- */
 let voiceUrl = null, musicUrl = null;
 function showConfirm(id, on = true) { $(id).classList.toggle('show', on); }
-async function recordVoice() {
-  if (!api.mic) throw new Error('No microphone access in this browser (getUserMedia is missing).');
-  if (!api.recorder) throw new Error('No recorder in this browser (MediaRecorder is missing).');
-  showConfirm('c5voice', false); dropPart('s5', 'voiceConf');
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'].find(m => MediaRecorder.isTypeSupported(m)) || '';
-  let blob;
+let recState = null, lastVoiceMode = 'off';
+function pickMime() {
+  return ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+}
+async function voiceToggle() {
+  if (recState) { if (recState.ready) await stopRecording(); return; }
+  if (busy) return;
+  setBusy(true); runningStep = 's5'; dropPart('s5', 'note'); renderStep('s5');
+  showConfirm('c5voice', false);
+  const mode = $('vfilter').value;
+  let stream = null, ctx = null;
   try {
-    const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    if (!api.mic) throw new Error('No microphone access in this browser (getUserMedia is missing).');
+    if (!api.recorder) throw new Error('No recorder in this browser (MediaRecorder is missing).');
+    if (dir) await ensureAccess('readwrite');
+    const on = mode === 'on';
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: on, noiseSuppression: on, autoGainControl: on, channelCount: 1 } });
+    const track = stream.getAudioTracks()[0];
+    const settings = track && track.getSettings ? track.getSettings() : {};
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
+    const an = ctx.createAnalyser(); an.fftSize = 2048;
+    ctx.createMediaStreamSource(stream).connect(an);
+    await sleep(300); // let the microphone settle before the first recorded sample
+    const mime = pickMime();
+    const opts = { audioBitsPerSecond: 128000 }; if (mime) opts.mimeType = mime;
+    const rec = new MediaRecorder(stream, opts);
     const chunks = []; rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
-    const stopped = new Promise(r => { rec.onstop = r; });
-    rec.start();
-    for (let s = 3; s > 0; s--) { $('p5').textContent = `Recording… speak now (${s})`; await sleep(1000); }
-    rec.stop(); await stopped;
-    blob = new Blob(chunks, { type: rec.mimeType || mime || 'audio/webm' });
-  } finally { stream.getTracks().forEach(t => t.stop()); $('p5').textContent = ''; }
-  const lines = [`Voice: recorded ${fmtBytes(blob.size)} as ${blob.type || '(unknown type)'}.`];
+    recState = { rec, stream, ctx, an, chunks, settings, mode, mime, t0: performance.now(), peak: 0, ready: false, raf: 0, timer: 0 };
+    rec.start(1000);
+    recState.ready = true;
+    $('bVoice').textContent = 'Stop recording'; $('meter').hidden = false;
+    const buf = new Float32Array(an.fftSize);
+    const loop = () => {
+      if (!recState) return;
+      an.getFloatTimeDomainData(buf);
+      let pk = 0, sum = 0;
+      for (const v of buf) { const a = Math.abs(v); if (a > pk) pk = a; sum += v * v; }
+      recState.peak = Math.max(recState.peak, pk);
+      $('meterBar').style.width = Math.min(100, Math.round(Math.sqrt(sum / buf.length) * 400)) + '%';
+      recState.raf = requestAnimationFrame(loop);
+    };
+    loop();
+    const tick = () => {
+      if (!recState) return;
+      const sec = (performance.now() - recState.t0) / 1000;
+      $('p5').textContent = `Recording with filters ${mode} … ${Math.floor(sec)} s – tap “Stop recording”`;
+      if (sec >= 30) stopRecording();
+    };
+    tick(); recState.timer = setInterval(tick, 250);
+  } catch (e) {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    if (ctx) ctx.close().catch(() => {});
+    recState = null; $('bVoice').textContent = 'Start recording'; $('meter').hidden = true; $('p5').textContent = '';
+    runningStep = null; setBusy(false);
+    if (e instanceof Note) setPart('s5', 'note', 'idle', [e.message]);
+    else setPart('s5', 'voice-' + mode, 'fail', ['!Voice (filters ' + mode + '): ' + errText(e)]);
+    STEP_IDS.forEach(renderStep);
+  }
+}
+async function stopRecording() {
+  const s = recState; if (!s) return;
+  recState = null;
+  clearInterval(s.timer); cancelAnimationFrame(s.raf);
+  const stopped = new Promise(r => { s.rec.onstop = r; });
+  try { s.rec.stop(); } catch (e) { /* already stopped */ }
+  await stopped;
+  const tRec = (performance.now() - s.t0) / 1000;
+  s.stream.getTracks().forEach(t => t.stop());
+  $('bVoice').textContent = 'Start recording'; $('meter').hidden = true; $('meterBar').style.width = '0'; $('p5').textContent = '';
+  const blob = new Blob(s.chunks, { type: s.rec.mimeType || s.mime || 'audio/webm' });
+  let decoded = NaN, decodeErr = '';
+  try { decoded = (await s.ctx.decodeAudioData(await blob.arrayBuffer())).duration; } catch (e) { decodeErr = errText(e); }
+  s.ctx.close().catch(() => {});
+  const st = s.settings || {};
+  const fx = v => v === undefined ? '?' : (v ? 'on' : 'off');
+  const peakDb = s.peak > 0 ? Math.round(20 * Math.log10(s.peak)) : null;
+  const lines = [
+    `Voice, filters ${s.mode}: ${tRec.toFixed(1)} s recorded, playable length ${isFinite(decoded) ? decoded.toFixed(1) + ' s' : 'unknown' + (decodeErr ? ' (' + decodeErr + ')' : '')}, ${fmtBytes(blob.size)}, ${blob.type || '?'}, ${s.rec.audioBitsPerSecond ? Math.round(s.rec.audioBitsPerSecond / 1000) + ' kbit/s' : 'bitrate unknown'}`,
+    `Microphone: ${st.sampleRate || '?'} Hz, ${st.channelCount || '?'} channel(s), echo cancellation ${fx(st.echoCancellation)}, noise suppression ${fx(st.noiseSuppression)}, auto gain ${fx(st.autoGainControl)}; loudest moment ${peakDb === null ? 'silent' : peakDb + ' dBFS'}`
+  ];
+  let state = blob.size > 0 ? 'ok' : 'fail';
+  if (isFinite(decoded) && decoded < tRec - 1) { lines.push(`!The playable recording is ${(tRec - decoded).toFixed(1)} s shorter than the time recorded.`); state = 'warn'; }
   const a = $('voiceAudio');
   if (voiceUrl) URL.revokeObjectURL(voiceUrl);
   voiceUrl = URL.createObjectURL(blob); a.src = voiceUrl; a.hidden = false;
-  try { await a.play(); lines.push('Voice: playing it back now.'); }
-  catch (e) { lines.push('!Voice: automatic playback refused (' + errText(e) + '). Press ▶ in the player.'); }
-  let state = blob.size > 0 ? 'ok' : 'fail';
+  try { await a.play(); } catch (e) { lines.push('!Automatic playback refused (' + errText(e) + '). Press ▶ in the player.'); }
   if (dir) {
     try {
       const ext = /mp4/.test(blob.type) ? 'm4a' : /ogg/.test(blob.type) ? 'ogg' : 'webm';
-      const name = `voice-${STAMP()}.${ext}`;
+      const name = `voice-${STAMP()}-filters-${s.mode}.${ext}`;
       const fh = await (await testFolder()).getFileHandle(name, { create: true });
       const w = await fh.createWritable(); await w.write(blob); await w.close();
       const size = (await fh.getFile()).size;
-      lines.push(`Voice: saved as ${TEST_FOLDER}/${name}, ${size === blob.size ? 'size checked' : 'SIZE DIFFERS'}.`);
+      lines.push(`Saved as ${TEST_FOLDER}/${name}, ${size === blob.size ? 'size checked' : 'SIZE DIFFERS'}.`);
       if (size !== blob.size) state = 'fail';
-    } catch (e) { lines.push('!Voice: saving to the disk failed: ' + errText(e)); state = 'fail'; }
-  } else lines.push('Voice: not saved, no folder picked (step 1).');
-  setPart('s5', 'voice', state, lines);
+    } catch (e) { lines.push('!Saving to the disk failed: ' + errText(e)); state = 'fail'; }
+  } else lines.push('Not saved: no folder picked (step 1).');
+  setPart('s5', 'voice-' + s.mode, state, lines);
+  lastVoiceMode = s.mode;
+  runningStep = null; setBusy(false); STEP_IDS.forEach(renderStep);
   showConfirm('c5voice');
 }
+function rateVoice(r) {
+  const text = { good: 'sounds good', poor: 'sounds POOR', silent: 'NOTHING to hear' }[r];
+  setPart('s5', 'rate-' + lastVoiceMode, r === 'good' ? 'ok' : 'warn', [`${r === 'good' ? '' : '!'}Your rating, filters ${lastVoiceMode}: ${text}.`]);
+  showConfirm('c5voice', false);
+}
 async function playMusic() {
-  needDir();
+  await ensureAccess('read');
   showConfirm('c5music', false); dropPart('s5', 'musicConf');
   if (!audioList.length) {
     await scan(dir, false, $('p5'), true);
@@ -632,7 +742,7 @@ async function initAccess() {
   dir = h;
   const perm = await safePerm(h);
   await addLog({ event: 'opened', state: perm, read: (perm === 'granted' || perm.startsWith('unknown')) ? await probeRead(h) : '' });
-  $('bRestore').hidden = perm !== 'prompt';
+  setRestoreVisible(perm === 'prompt');
   if (perm === 'granted') setPart('s1', 'pick', 'ok', [`Folder “${h.name || '(test folder)'}” remembered from ${await kvGet('dirPickedAt').catch(() => '?') || '?'}; access granted.`]);
   else setPart('s1', 'pick', 'warn', [`Folder “${h.name || '(test folder)'}” remembered, access: ${perm}. Tap “Restore access” in step 7 or pick it again.`]);
 }
@@ -641,14 +751,14 @@ async function restoreAccess() {
   const p = dir.requestPermission({ mode: 'readwrite' });
   const r = await p;
   await addLog({ event: 'restore tap', state: r, read: r === 'granted' ? await probeRead(dir) : '' });
-  $('bRestore').hidden = r === 'granted';
+  setRestoreVisible(r !== 'granted');
   if (r === 'granted') setPart('s1', 'pick', 'ok', [`Folder “${dir.name || '(test folder)'}”: access restored with one tap.`]);
 }
 async function checkNow() {
   if (!dir) throw new Note('No folder remembered. Pick one in step 1.');
   const perm = await safePerm(dir);
   await addLog({ event: 'check now', state: perm, read: await probeRead(dir) });
-  $('bRestore').hidden = perm !== 'prompt';
+  setRestoreVisible(perm === 'prompt');
 }
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('bInstall').hidden = false; });
@@ -663,7 +773,7 @@ async function installApp() {
 
 /* ---------- 8 many files ---------- */
 async function manyFiles() {
-  needDir();
+  await ensureAccess('readwrite');
   const n = Number($('nfiles').value);
   const sub = await (await testFolder()).getDirectoryHandle(`many-files-${n}-${STAMP()}`, { create: true });
   const payload = new Uint8Array(1024).fill(70);
@@ -716,7 +826,7 @@ function reportText() {
   L.push(`Device: ${dev.model || '?'} · Android ${dev.android} · Chrome ${dev.chrome} · screen ${dev.screen} · ${modeText()} · ${navigator.onLine ? 'online' : 'offline'} · ${location.host || 'local'}${SELFTEST ? ' · SELFTEST' : ''}`);
   L.push(`Available: folder ${api.folder ? 'yes' : 'NO'} · microphone ${api.mic ? 'yes' : 'NO'} · recorder ${api.recorder ? 'yes' : 'NO'} · wake lock ${api.wakeLock ? 'yes' : 'NO'} · fullscreen ${api.fullscreen ? 'yes' : 'NO'} · storage kept: ${dev.persisted}`);
   STEP_IDS.forEach((id, i) => {
-    L.push(`${i + 1} ${STEP_NAMES[id]}: ${LABEL[overall(id)]}`);
+    L.push(`${i + 1} ${STEP_NAMES[id]}: ${LABEL[overall(id)]}${lastTime(id) ? ' · last result ' + lastTime(id) : ''}`);
     stepLines(id).forEach(l => L.push('   ' + (l.startsWith('!') ? '!! ' + l.slice(1) : l)));
   });
   L.push('Access log:');
@@ -737,13 +847,27 @@ async function copyReport() {
 }
 async function saveReport() {
   if (busy) return;
-  if (!dir) { $('p9').textContent = 'Pick a folder first (step 1).'; return; }
   try {
-    const name = `report-${STAMP()}.txt`;
-    const fh = await (await testFolder()).getFileHandle(name, { create: true });
+    await ensureAccess('readwrite');
+    const fh = await dir.getFileHandle('report.txt', { create: true });
     const w = await fh.createWritable(); await w.write(reportText()); await w.close();
-    $('p9').textContent = `Saved as ${TEST_FOLDER}/${name} on the disk.`;
-  } catch (e) { $('p9').textContent = 'Saving failed: ' + errText(e); }
+    $('p9').textContent = `Saved as “report.txt” in the folder “${dir.name || '(test folder)'}” (the folder picked in step 1).`;
+  } catch (e) { $('p9').textContent = (e instanceof Note ? '' : 'Saving failed: ') + errText(e); }
+}
+async function shareReport() {
+  const text = reportText(); $('report').value = text;
+  if (!navigator.share) { $('p9').textContent = 'Sharing is not available in this browser. Use “Save report” or “Copy report”.'; return; }
+  try { await navigator.share({ title: 'Fotosorting tablet check report', text }); $('p9').textContent = 'Shared.'; }
+  catch (e) { $('p9').textContent = e && e.name === 'AbortError' ? 'Sharing cancelled.' : 'Sharing failed: ' + errText(e); }
+}
+async function clearResults() {
+  if (busy) return;
+  if (!confirm('Clear all test results on this tablet? The access log stays.')) return;
+  STEP_IDS.forEach(id => steps[id].parts.clear());
+  try { await kvSet('steps', null); } catch (e) { recordErr('results not cleared: ' + errText(e)); }
+  renderAccess();
+  STEP_IDS.forEach(renderStep);
+  $('p9').textContent = 'Results cleared.';
 }
 
 /* ---------- buttons ---------- */
@@ -756,11 +880,12 @@ const ACT = {
   next: () => run('s3', () => showPhoto(true)),
   time10: () => run('s3', timeTen),
   write: () => run('s4', writeTest),
-  voice: () => run('s5', recordVoice),
+  voice: voiceToggle,
   music: () => run('s5', playMusic),
   musicStop: stopMusic,
-  voiceYes: () => confirmAnswer('s5', 'voiceConf', 'c5voice', true, 'You heard your voice.', 'You did NOT hear your voice.'),
-  voiceNo: () => confirmAnswer('s5', 'voiceConf', 'c5voice', false, 'You heard your voice.', 'You did NOT hear your voice.'),
+  voiceGood: () => rateVoice('good'),
+  voicePoor: () => rateVoice('poor'),
+  voiceSilent: () => rateVoice('silent'),
   musicYes: () => confirmAnswer('s5', 'musicConf', 'c5music', true, 'You heard the music.', 'You did NOT hear the music.'),
   musicNo: () => confirmAnswer('s5', 'musicConf', 'c5music', false, 'You heard the music.', 'You did NOT hear the music.'),
   fullscreen: () => run('s6', fullscreenTest),
@@ -773,6 +898,8 @@ const ACT = {
   many: () => run('s8', manyFiles),
   big: () => run('s8', countBig),
   copy: copyReport,
+  share: shareReport,
+  clear: clearResults,
   saveReport: saveReport
 };
 document.addEventListener('click', e => {
@@ -787,6 +914,7 @@ document.addEventListener('click', e => {
   $('ver').textContent = VERSION + (SELFTEST ? ' · selftest' : '');
   STEP_IDS.forEach(renderStep);
   await deviceInfo();
+  await restoreSteps();
   if (!api.folder && !SELFTEST) setPart('s1', 'pick', 'fail', ['!This browser cannot open folders (showDirectoryPicker is missing). Chrome 132 or newer is needed.']);
   await initAccess();
   STEP_IDS.forEach(renderStep);
