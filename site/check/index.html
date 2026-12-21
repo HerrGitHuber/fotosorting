@@ -7,6 +7,7 @@
 <title>Fotosorting · Tablet check</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" sizes="192x192">
+<script src="../native-shim.js"></script>
 <style>
 :root {
   --bg: #f4f1ea; --card: #ffffff; --ink: #1f2a2e; --muted: #5b686d; --line: #d9d3c7;
@@ -187,7 +188,7 @@ function errText(e) {
 function isStandalone() {
   return ['standalone', 'fullscreen', 'minimal-ui'].some(m => matchMedia(`(display-mode: ${m})`).matches);
 }
-const modeText = () => isStandalone() ? 'installed app' : 'browser tab';
+const modeText = () => window.FotosortingNative ? 'Android app' : isStandalone() ? 'installed app' : 'browser tab';
 
 /* ---------- page errors ---------- */
 const pageErrors = [];
@@ -737,7 +738,7 @@ function renderAccess() {
 async function initAccess() {
   try { accessLog = (await kvGet('log')) || []; } catch (e) { accessLog = []; recordErr('access log not readable: ' + errText(e)); }
   let h = null, stateText;
-  try { h = await kvGet('dir'); } catch (e) { stateText = 'stored folder not readable: ' + errText(e); }
+  try { h = window.FotosortingApp ? window.FotosortingApp.root() : await kvGet('dir'); } catch (e) { stateText = 'stored folder not readable: ' + errText(e); }
   if (!h) { await addLog({ event: 'opened', state: stateText || 'no folder stored' }); return; }
   dir = h;
   const perm = await safePerm(h);
@@ -918,7 +919,7 @@ document.addEventListener('click', e => {
   if (!api.folder && !SELFTEST) setPart('s1', 'pick', 'fail', ['!This browser cannot open folders (showDirectoryPicker is missing). Chrome 132 or newer is needed.']);
   await initAccess();
   STEP_IDS.forEach(renderStep);
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.FotosortingNative) {
     navigator.serviceWorker.register('sw.js').catch(e => recordErr('service worker: ' + errText(e)));
   }
 })().catch(e => recordErr('start: ' + errText(e)));

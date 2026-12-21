@@ -1,9 +1,9 @@
 name: Deploy site to GitHub Pages
 
-# Publishes the folder "site" on every push to main (and on demand).
+# Publishes the folder "site" on every push to main (and on demand), together with
+# the Android shell built from "android" (its APK lands in site/apk/).
 # Two jobs on purpose: on 21.12.2026 a single job failed three times because
-# deploy-pages looked for the artifact a moment after the upload and found none;
-# the job boundary gives GitHub the time to list it.
+# deploy-pages looked for the artifact a moment after the upload and found none.
 on:
   push:
     branches: [main]
@@ -24,6 +24,28 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v4
+      - name: Java for the Android build
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Build the Android app (the web pages travel inside it)
+        id: apk
+        continue-on-error: true
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 0.1.${{ github.run_number }}
+        run: |
+          mkdir -p android/app/src/main/assets/www
+          cp -r site/. android/app/src/main/assets/www/
+          gradle -p android --no-daemon --stacktrace assembleCheckDebug
+          mkdir -p site/apk
+          cp android/app/build/outputs/apk/check/debug/app-check-debug.apk site/apk/fotosorting-tablet-check.apk
+          ls -l site/apk
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload the site folder
