@@ -15,7 +15,7 @@ const layerEl = () => document.getElementById('layer');
 export function openBig(item, list, opt = {}) {
   list = list && list.length ? list : [item];
   let k = Math.max(0, list.findIndex(x => x.id === item.id));
-  const root = h('div', { class: 'notice', style: { display: 'block', padding: 0, overflow: 'hidden' } });
+  const root = h('div', { class: 'bigroot' });
   const view = h('div', { class: 'view fill' });
   root.append(view);
   layerEl().append(root);

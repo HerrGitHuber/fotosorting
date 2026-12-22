@@ -6,7 +6,10 @@ export const Cat = {
   items: [], byId: new Map(), moments: [], series: [], packs: [], dayone: [], stats: {}, large: 0, made: '',
   extraNew: [],   // pictures from "Neue Bilder" prepared on the tablet
 
+  diskId: '',
   async load() {
+    try { this.diskId = (await Disk.text('Fotosorting-Daten/disk-id.txt')).trim().slice(0, 64); }
+    catch (e) { if (e.name === 'DiskGone') throw e; this.diskId = ''; }
     let names = [];
     try {
       names = (await Disk.list('Fotosorting-Daten/catalog')).map(e => e.name).filter(n => /^catalog-\d{4}\.json$/.test(n)).sort().reverse();
@@ -17,7 +20,11 @@ export const Cat = {
     for (const n of names) {
       try {
         const c = await Disk.json('Fotosorting-Daten/catalog/' + n);
-        if (c && c.format === 'fotosorting-catalog' && c.version === 1 && c.complete) { this.use(c); this.file = n; return true; }
+        if (c && c.format === 'fotosorting-catalog' && c.version === 1 && c.complete) {
+          this.use(c); this.file = n;
+          if (!this.diskId) this.diskId = 'cat-' + (c.made || '') + '-' + c.items.length;
+          return true;
+        }
       } catch (e) {
         if (e.name === 'DiskGone') throw e;
         /* a damaged file: try the one before */

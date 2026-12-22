@@ -58,7 +58,7 @@ export const Disk = {
       this.name = r.name || '';
       return (await this.reachable()) ? 'ready' : 'gone';
     }
-    if (this.mode === 'http') return 'ready';
+    if (this.mode === 'http') return (await this.reachable()) ? 'ready' : 'gone';
     const h = await kvGet('disk-handle');
     if (!h) return 'pick';
     this.root = h;
@@ -101,15 +101,16 @@ export const Disk = {
     catch (e) { return false; }
   },
 
+  /** true when the chosen folder answers (a missing folder inside it still counts as reachable) */
   async reachable() {
-    try { const st = await this.stat('Fotosorting-Daten'); return !!st; }
+    try { await this.stat('Fotosorting-Daten'); return true; }
     catch (e) { return false; }
   },
 
-  /** Does this folder look like her prepared disk? */
+  /** Does this folder look like her prepared disk? 'yes' | 'no' | 'gone' */
   async looksRight() {
-    try { const st = await this.stat('Fotosorting-Daten/catalog'); return !!(st && st.dir); }
-    catch (e) { return false; }
+    try { const st = await this.stat('Fotosorting-Daten/catalog'); return st && st.dir ? 'yes' : 'no'; }
+    catch (e) { return 'gone'; }
   },
 
   // ---------------------------------------------------------------- reading

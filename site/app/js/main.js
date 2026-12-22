@@ -3,7 +3,7 @@ import { Disk } from './disk.js';
 import { Cat } from './catalog.js';
 import { Work } from './work.js';
 import { h, notice, btn, icon } from './ui.js';
-import { go, layersOpen } from './layers.js';
+import { go, layersOpen, dropAll } from './layers.js';
 import { flushPendingVoices } from './bigview.js';
 import * as Home from './views/home.js';
 import * as Review from './views/review.js';
@@ -36,6 +36,7 @@ const routes = [
 
 function route() {
   if (!Cat.ok) return;
+  dropAll();
   const path = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
   let made = null;
   for (const [re, fn] of routes) {
@@ -88,7 +89,7 @@ export async function waitForDisk() {
     let timer = null;
     const check = async () => {
       if (Disk.mode === 'web') { const st = await Disk.init(); if (st === 'allow') return false; return st === 'ready'; }
-      return Disk.reachable();
+      return (await Disk.looksRight()) !== 'gone';
     };
     const finish = () => { clearInterval(timer); close(); goneOpen = null; Work.saveDisk(); resolve(); };
     timer = setInterval(async () => { if (await check()) finish(); }, 2000);
@@ -105,7 +106,9 @@ async function boot() {
       if (st === 'pick') { closeBusy(); await askDisk(false); continue; }
       if (st === 'allow') { closeBusy(); await askAllow(); continue; }
       if (st === 'gone') { closeBusy(); await waitForDisk(); continue; }
-      if (!(await Disk.looksRight())) { closeBusy(); await askDisk(true); continue; }
+      const right = await Disk.looksRight();
+      if (right === 'gone') { closeBusy(); await waitForDisk(); continue; }
+      if (right === 'no') { closeBusy(); await askDisk(true); continue; }
       break;
     }
     const busy2 = notice({ title: 'Einen Moment …', text: 'Ich hole deine Bilder.', busy: true });

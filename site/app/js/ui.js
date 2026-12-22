@@ -78,6 +78,7 @@ export function sheet(build, opt = {}) {
   return new Promise(resolve => {
     const veil = h('div', { class: 'veil' + (opt.center ? ' center' : '') });
     const box = h('div', { class: 'sheet', role: 'dialog' });
+    hideToast();
     let done = false;
     const finish = v => { if (done) return; done = true; veil.remove(); resolve(v); };
     const closeLayer = openLayer(() => finish(undefined));

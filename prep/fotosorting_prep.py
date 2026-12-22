@@ -788,6 +788,8 @@ class Job:
             iid = sha[:16]
             if iid in seen:
                 continue
+            if kind != "video" and (nopv or pack is None):
+                continue  # copied, but nothing to show: listed for Marc in the log, never shown to her
             seen.add(iid)
             flags = 0
             # hints only, kept strict: clouds, snow, night sky and the moon must not count as misses
@@ -890,6 +892,11 @@ class Job:
         for d, note in ((NEW, NEW_NOTE), (MUSIC, MUSIC_NOTE)):
             p = os.path.join(self.target, d)
             os.makedirs(p, exist_ok=True)
+        did = os.path.join(self.data, "disk-id.txt")
+        if not os.path.exists(did):  # the app keeps her work per disk; this name never changes
+            import uuid
+            with open(did, "w", encoding="ascii") as f:
+                f.write(str(uuid.uuid4()))
         readme = os.path.join(self.data, "LIES-MICH.txt")
         if not os.path.exists(readme):
             with open(readme, "w", encoding="utf-8", newline="\r\n") as f:

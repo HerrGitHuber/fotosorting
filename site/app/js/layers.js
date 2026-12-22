@@ -19,6 +19,11 @@ export function openLayer(onBack) {
 
 export function layersOpen() { return stack.length; }
 
+/** the page changed under open layers (a hash set from outside): remove them all */
+export function dropAll() {
+  while (stack.length) { const e = stack.pop(); try { e.onBack(true); } catch (err) { /* */ } }
+}
+
 /** go to a page; open layers are closed first */
 export function go(hash) {
   if (!stack.length) { if (location.hash !== hash) location.hash = hash; else window.dispatchEvent(new HashChangeEvent('hashchange')); return; }

@@ -3,6 +3,7 @@
 // alternating between two slots so that a pulled plug never destroys the last good copy.
 import { Disk } from './disk.js';
 import { kvGet, kvSet } from './store.js';
+import { Cat } from './catalog.js';
 
 export const FAV = 1, OUT = 2, SEEN = 4;
 export const COLORS = ['#c8553d', '#e0a13a', '#2a8c82', '#3c6e9f', '#7a5c99', '#6a994e', '#d07a3a', '#b55d8a', '#4a7c7a', '#8a6a4f'];
@@ -28,14 +29,17 @@ export const Work = {
   pendingDisk: false,
   lastDiskError: null,
   daySaved: null,
+  loaded: false,       // nothing is saved before her work was read (a blank start must never overwrite it)
 
+  key() { return 'work:' + (Cat.diskId || 'unknown'); },   // her work belongs to one disk
   async load() {
-    const local = await kvGet('work');
+    const local = await kvGet(this.key());
     let best = local && local.seq != null ? local : null;
     const disk = await this.readDisk();
     if (disk && (!best || disk.seq > best.seq)) best = disk;
     this.s = Object.assign(blank(), best || {});
     this.diskSeq = disk ? disk.seq : 0;
+    this.loaded = true;
     if (best && (!disk || best.seq > disk.seq)) this.scheduleDisk(500);
     return !!best;
   },
@@ -60,6 +64,7 @@ export const Work = {
   _localTimer: null,
   _diskTimer: null,
   touch(what) {
+    if (!this.loaded) return;
     this.s.seq++;
     clearTimeout(this._localTimer);
     this._localTimer = setTimeout(() => this.saveLocal(), 150);
@@ -67,7 +72,8 @@ export const Work = {
     emit(what || 'work');
   },
   async saveLocal() {
-    try { await kvSet('work', this.s); } catch (e) { console.error('local save', e); }
+    if (!this.loaded) return;
+    try { await kvSet(this.key(), this.s); } catch (e) { console.error('local save', e); }
   },
   scheduleDisk(ms) {
     this.pendingDisk = true;
@@ -76,6 +82,7 @@ export const Work = {
   },
   _saving: null,
   async saveDisk() {
+    if (!this.loaded) return false;
     if (this._saving) { await this._saving; }
     if (this.s.seq <= this.diskSeq) { this.pendingDisk = false; return true; }
     const run = (async () => {
@@ -111,7 +118,7 @@ export const Work = {
     this._saving = null;
     return ok;
   },
-  async flush() { clearTimeout(this._localTimer); await this.saveLocal(); if (this.s.seq > this.diskSeq) await this.saveDisk(); },
+  async flush() { if (!this.loaded) return; clearTimeout(this._localTimer); await this.saveLocal(); if (this.s.seq > this.diskSeq) await this.saveDisk(); },
 
   // ---------------------------------------------------------------- undo
   /** run a change that touches the given pictures (and, if asked, the album/event/show lists) */
