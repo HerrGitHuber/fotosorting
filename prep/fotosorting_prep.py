@@ -58,6 +58,7 @@ LARGE_CHOICES = [2048, 1600, 1280, 0]
 EST_SMALL = 60_000                      # bytes per photo, measured on the sample set (rounded up)
 EST_LARGE = {2048: 650_000, 1600: 420_000, 1280: 270_000, 0: 0}
 RESERVE = 20 * 1024 ** 3                # free space left for her (voice, new photos)
+PACK_HEAD = b"FSPACK01" + b"\x00" * 8
 PACK_SMALL_MAX = 256 * 1024 ** 2
 PACK_LARGE_MAX = 2 * 1024 ** 3
 MOMENT_MAX = 48
@@ -544,18 +545,22 @@ class Job:
         if r is None:
             n = (self.db.execute("select coalesce(max(id),0) from packs").fetchone()[0] or 0) + 1
             name = f"p{n:04d}"
-            self.db.execute("insert into packs values(?,?,0,0,0)", (n, name))
+            # a 16-byte header: a pack must not look like a JPEG file to copy tools that stamp
+            # pictures (they would insert data and shift every offset)
+            self.db.execute("insert into packs values(?,?,?,?,0)", (n, name, len(PACK_HEAD), len(PACK_HEAD)))
             self.db.commit()
-            r = (n, name, 0, 0)
+            r = (n, name, len(PACK_HEAD), len(PACK_HEAD))
         self.pack_id, self.pack_name, self.small_end, self.large_end = r
         base = os.path.join(self.data, "previews", self.pack_name)
         self.fs = open(lp(base + ".small.bin"), "a+b")
         self.fl = open(lp(base + ".large.bin"), "a+b")
         for f, end in ((self.fs, self.small_end), (self.fl, self.large_end)):
             f.seek(0, 2)
-            if f.tell() != end:  # cut what an interrupted run left behind
+            if f.tell() == 0:
+                f.write(PACK_HEAD)
+            elif f.tell() != end:  # cut what an interrupted run left behind
                 f.truncate(end)
-            f.seek(end)
+            f.seek(0, 2)
 
     def close_pack(self, final=False):
         for f in (self.fs, self.fl):
@@ -902,7 +907,7 @@ class Job:
             with open(readme, "w", encoding="utf-8", newline="\r\n") as f:
                 f.write(DATA_NOTE)
         for d, note in ((NEW, NEW_NOTE), (MUSIC, MUSIC_NOTE)):
-            p = os.path.join(self.target, d, "_So geht's.txt")
+            p = os.path.join(self.target, d, "LIES-MICH.txt")
             if not os.path.exists(p):
                 with open(p, "w", encoding="utf-8", newline="\r\n") as f:
                     f.write(note)

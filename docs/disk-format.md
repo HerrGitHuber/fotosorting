@@ -14,8 +14,8 @@ Nothing is ever deleted or overwritten in place, except the two work slots (belo
   Fotosorting-Daten/
     LIES-MICH.txt                      German note: what this folder is
     catalog/catalog-NNNN.json          written by the preparation; the highest valid number wins
-    previews/<run>-NNNN.small.bin      packed JPEG previews (concatenated files)
-    previews/<run>-NNNN.large.bin
+    previews/pNNNN.small.bin           packed JPEG previews: a 16-byte header "FSPACK01"+8 zero bytes,
+    previews/pNNNN.large.bin           then the JPEG files one after the other
     work/slot-a.json, work/slot-b.json her saved work; alternating; the higher valid "seq" wins
     work/days/<YYYY-MM-DD>.json        first save of each day (history, never overwritten)
     voice/<photo id>-<stamp>.webm      her recordings (never overwritten)
