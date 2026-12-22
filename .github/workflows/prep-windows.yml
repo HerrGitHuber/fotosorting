@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   windows:
@@ -58,3 +58,12 @@ jobs:
           name: fotosorting-prep-win64
           path: fotosorting-prep-win64.zip
           retention-days: 30
+      - name: Keep the zip on the branch win-tool (one commit, replaced each time)
+        shell: bash
+        run: |
+          mkdir out && cp fotosorting-prep-win64.zip out/ && ls -l out
+          cd out
+          git init -q && git checkout -q -b win-tool
+          git add fotosorting-prep-win64.zip
+          git -c user.name="build" -c user.email="build@localhost" commit -qm "Windows preparation tool from ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" win-tool
