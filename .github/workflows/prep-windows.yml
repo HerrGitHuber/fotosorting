@@ -48,7 +48,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "second run ended with $LASTEXITCODE" }
           $cat = Get-ChildItem C:\t\dst\Fotosorting-Daten\catalog\catalog-*.json
           if ($cat.Count -ne 1) { throw "expected one catalog after two runs, found $($cat.Count)" }
-          python -c "import json,sys; c=json.load(open(r'$($cat[0].FullName)',encoding='utf-8')); s=c['stats']; print(s); deep=[i for i in c['items'] if len(i[1])>150]; print('long paths in catalog:', len(deep)); sys.exit(0 if s['photos']>=55 and s['undated']>=4 and deep else 1)"
+          python -c "import json,sys; c=json.load(open(r'$($cat[0].FullName)',encoding='utf-8')); s=c['stats']; print(s); deep=[i[1] for i in c['items'] if 'Ein langer Dateiname' in i[1]]; uml=[i[1] for i in c['items'] if 'Grüße' in i[1]]; print('from the deep folder:', deep, 'umlauts:', uml); sys.exit(0 if s['photos']>=55 and s['undated']>=4 and deep and uml else 1)"
           Get-ChildItem -Recurse C:\t\dst\Fotos | Measure-Object | Select-Object Count
       - name: Zip
         shell: pwsh
