@@ -129,7 +129,7 @@ export const Work = {
     if (opt.shows) snap.shows = clone(this.s.shows);
     if (opt.ui) snap.ui = clone(this.s.ui);
     fn();
-    this.undo.push({ label, snap });
+    this.undo.push({ label, snap, tag: opt.tag || null });
     if (this.undo.length > 60) this.undo.shift();
     this.touch(opt.what || 'work');
     return label;
@@ -166,6 +166,26 @@ export const Work = {
       for (const id of ids) { const r = this._rec(id); r.f = on ? (r.f | OUT) & ~FAV : r.f & ~OUT; this._tidy(id); }
     });
   },
+  /** one decision of a stage (Etappe): the picture, or its whole series, was looked at.
+   *  kind 'keep' (stays, a heart given earlier stays too), 'fav' (Lieblingsbild), 'out' (aussortiert, the whole series);
+   *  albums go to the picture itself. One step for "Zurück". */
+  decideUnit(ids, rep, kind, albums = []) {
+    return this.tx(kind === 'fav' ? 'Lieblingsbild' : kind === 'out' ? 'Aussortiert' : 'Behalten', ids, () => {
+      for (const id of ids) {
+        const r = this._rec(id);
+        r.f |= SEEN;
+        if (kind === 'out') r.f = (r.f | OUT) & ~FAV;
+        else {
+          r.f &= ~OUT;
+          if (id === rep && kind === 'fav') r.f |= FAV;
+          if (id === rep && albums.length) r.a = [...new Set([...(r.a || []), ...albums])];
+        }
+        this._tidy(id);
+      }
+    }, { what: 'decide', tag: 'stage' });
+  },
+  /** the newest step can be taken back from the stage only when it was a stage decision */
+  lastIsStage() { const u = this.undo[this.undo.length - 1]; return !!(u && u.tag === 'stage'); },
   markSeen(ids) {
     let changed = false;
     for (const id of ids) { const r = this._rec(id); if (!(r.f & SEEN)) { r.f |= SEEN; changed = true; } }

@@ -11,6 +11,8 @@ import * as Shelf from './views/shelf.js';
 import * as Shows from './views/shows.js';
 import * as Years from './views/years.js';
 import * as NewPics from './views/newpics.js';
+import * as Stage from './views/stage.js';
+import * as More from './views/more.js';
 import * as Settings from './views/settings.js';
 import { welcome } from './views/welcome.js';
 
@@ -19,6 +21,8 @@ let current = null;
 
 const routes = [
   [/^$/, () => Home.render()],
+  [/^etappe(?:\/\d+)?$/, () => Stage.render()],
+  [/^mehr$/, () => More.render()],
   [/^durchsehen(?:\/(\d+))?$/, m => Review.render(m[1] != null ? +m[1] : null)],
   [/^regal$/, () => Shelf.render()],
   [/^album\/(.+)$/, m => Shelf.renderAlbum(decodeURIComponent(m[1]))],

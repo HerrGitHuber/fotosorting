@@ -131,3 +131,61 @@ export function pickForShow(items, n = 60) {
   const rest = vis.filter(it => !Work.isFav(it.id)).sort((a, b) => b.q - a.q).slice(0, Math.max(0, n - fav.length));
   return fav.concat(rest).sort(byTime).slice(0, Math.max(n, fav.length));
 }
+
+// ------------------------------------------------------------------ the journey: stages (Etappen), concept v3
+/** the pictures of a moment still to look at: one unit per picture, one per series (shown by its chosen or best picture) */
+export function unitsOf(m) {
+  const out = [], done = new Set();
+  for (const it of m.items) {
+    const s = seriesOf(it);
+    if (s) {
+      if (done.has(s.i)) continue;
+      done.add(s.i);
+      const ids = s.items.map(x => x.id);
+      if (ids.every(id => Work.isSeen(id))) continue;
+      out.push({ ids, m: m.i });
+    } else {
+      if (Work.isSeen(it.id)) continue;
+      out.push({ ids: [it.id], m: m.i });
+    }
+  }
+  return out;
+}
+
+/** the picture a unit shows now (her pick in a series counts) */
+export function unitRep(u) {
+  const first = Cat.get(u.ids[0]);
+  return first ? repOf(first) : null;
+}
+
+/** the next stage: whole moments in time order until about `limit` pictures; a single larger moment is cut into parts */
+export function planStage(limit = 60) {
+  const units = [];
+  for (const m of Cat.moments) {
+    const u = unitsOf(m);
+    if (!u.length) continue;
+    if (units.length && units.length + u.length > limit) break;
+    units.push(...(units.length ? u : u.slice(0, limit)));
+    if (units.length >= limit) break;
+  }
+  return units;
+}
+
+/** what a stage covers, in her words ("Mai 2015", "Mai bis Juli 2015", "Ohne festen Platz") */
+export function stageLabel(units) {
+  const ms = [...new Set(units.map(u => u.m))].map(i => Cat.moments[i]).filter(Boolean);
+  if (!ms.length) return '';
+  const dated = ms.filter(m => m.kind !== 'u');
+  if (!dated.length) return 'Ohne festen Platz';
+  const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+  const a = dated[0].items[0].t, b = dated[dated.length - 1].items[dated[dated.length - 1].items.length - 1].t;
+  const ya = a.slice(0, 4), yb = b.slice(0, 4), ma = MON[+a.slice(5, 7) - 1], mb = MON[+b.slice(5, 7) - 1];
+  let s;
+  if (ya === yb && ma === mb) s = `${ma} ${ya}`;
+  else if (ya === yb) s = `${ma} bis ${mb} ${ya}`;
+  else s = `${ma} ${ya} bis ${mb} ${yb}`;
+  return dated.length < ms.length ? s + ' und Bilder ohne festen Platz' : s;
+}
+
+/** about how long a stage takes (a calm swipe is about 12 seconds) */
+export function stageMinutes(n) { return Math.max(3, Math.round(n * 12 / 60)); }
