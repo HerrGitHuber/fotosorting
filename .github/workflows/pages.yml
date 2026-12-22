@@ -49,11 +49,14 @@ jobs:
           # the signing (base64 has no spaces; the password ends at the first line break).
           # Whatever happens, an APK is published, and key.txt says in plain words how it is signed.
           signed=""
+          detail=""
           note="debug key (changes with every build): test only"
           if [ -n "$KEYSTORE_B64" ]; then
             store="$RUNNER_TEMP/release.jks"
             printf '%s' "$KEYSTORE_B64" | tr -d ' \t\r\n' | base64 -d > "$store" 2>/dev/null || true
             SIGN_STORE_PASSWORD="$(printf '%s' "$KEYSTORE_PASSWORD_RAW" | tr -d '\r\n')"
+            SIGN_STORE_PASSWORD="${SIGN_STORE_PASSWORD#"${SIGN_STORE_PASSWORD%%[![:space:]]*}"}"
+            SIGN_STORE_PASSWORD="${SIGN_STORE_PASSWORD%"${SIGN_STORE_PASSWORD##*[![:space:]]}"}"
             export SIGN_STORE_PASSWORD
             if [ -n "$SIGN_STORE_PASSWORD" ]; then echo "::add-mask::$SIGN_STORE_PASSWORD"; fi
             if keytool -list -keystore "$store" -storepass "$SIGN_STORE_PASSWORD" -alias fotosorting > /dev/null 2>&1; then
@@ -69,12 +72,20 @@ jobs:
               unset SIGN_STORE
             else
               note="SIGNING FAILED: the key or the password in the GitHub secrets does not fit. This APK has a debug key: test only."
+              # Facts that tell which secret is off, without showing either of them.
+              b64len=$(printf '%s' "$KEYSTORE_B64" | tr -d ' \t\r\n' | wc -c)
+              storelen=$(wc -c < "$store" 2>/dev/null || echo 0)
+              why="$(keytool -list -keystore "$store" -storepass "$SIGN_STORE_PASSWORD" -alias fotosorting 2>&1 | grep -v '^Picked up' | head -n 1 | cut -c1-200)"
+              if [ -n "$SIGN_STORE_PASSWORD" ]; then why="${why//"$SIGN_STORE_PASSWORD"/***}"; fi
+              command -v keytool > /dev/null || why="keytool not found on the build machine"
+              detail="Check: FOTOSORTING_KEYSTORE has $b64len characters and decodes to $storelen bytes; FOTOSORTING_KEYSTORE_PASSWORD has ${#SIGN_STORE_PASSWORD} characters; keytool says: $why"
             fi
           fi
           if [ -z "$signed" ]; then
             gradle -p android --no-daemon --stacktrace assembleAppDebug
             cp android/app/build/outputs/apk/app/debug/app-app-debug.apk site/apk/meine-bilder.apk
             echo "$note" > site/apk/key.txt
+            if [ -n "$detail" ]; then echo "$detail" >> site/apk/key.txt; echo "::warning::$detail"; fi
             case "$note" in SIGNING*) echo "::error::$note";; esac
           fi
           cat site/apk/key.txt
