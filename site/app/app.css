@@ -385,3 +385,5 @@ p { margin: 0; }
 .j-path .p-part { fill: var(--paper); stroke: var(--accent); stroke-width: 3; }
 .j-path .p-year { fill: var(--muted); font-size: 22px; font-family: var(--body); }
 .j-path .p-year.cur { fill: var(--ink); font-weight: 650; }
+.j-big + .j-prev { margin-top: 18px; }
+.j-path .p-open { fill: #5a5c62; }
