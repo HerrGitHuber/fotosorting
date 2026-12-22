@@ -16,6 +16,6 @@ export function render() {
       row('shelf', 'Mein Regal', 'Alben und Lieblingsbilder', '#/regal'),
       row('river', 'Durch die Jahre', 'Deine Bilder nach Jahr und Monat', '#/jahre'),
       row('newpic', 'Neue Bilder', n ? `${n.toLocaleString('de-DE')} neue Bilder warten` : 'Bilder von der Kamera dazunehmen', '#/neu'),
-      row('gear', 'Einstellungen', 'Dein Name und die Festplatte', '#/einstellungen'))));
+      row('gear', 'Einstellungen', 'Deine Reise, dein Name, die Festplatte', '#/einstellungen'))));
   return { el };
 }

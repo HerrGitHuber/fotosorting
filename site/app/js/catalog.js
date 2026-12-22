@@ -89,9 +89,7 @@ export function monthLabel(ym) { return MONTH.format(Date.parse(ym + '-01T12:00:
 export function momentLabel(m) {
   if (!m || !m.items.length) return '';
   if (m.kind === 'u') {
-    const undated = Cat.moments.filter(x => x.kind === 'u');
-    const k = undated.indexOf(m) + 1;
-    return undated.length > 1 ? `Ohne festen Platz · Stapel ${k} von ${undated.length}` : 'Ohne festen Platz';
+    return 'Ohne festen Platz';
   }
   const a = m.items[0], b = m.items[m.items.length - 1];
   const da = a.t.slice(0, 10), db = b.t.slice(0, 10);

@@ -53,7 +53,7 @@ export function openBig(item, list, opt = {}) {
     }
     const tools = h('div', { class: 'tools' },
       btn(fav ? 'Lieblingsbild' : 'Lieblingsbild', () => { Work.setFav([it.id], !fav); render(); opt.onChange && opt.onChange(it); }, { icon: fav ? 'heart' : 'heartline', cls: fav ? 'fav-on' : '' }),
-      btn(out ? 'Zurückholen' : 'Aussortieren', () => { Work.setOut([it.id], !out); toast(out ? 'Zurückgeholt' : 'Aussortiert'); render(); opt.onChange && opt.onChange(it); }, { icon: out ? 'undo' : 'x', cls: out ? 'out-on' : '' }),
+      btn(out ? 'Zurückholen' : 'Weglegen', () => { Work.setOut([it.id], !out); toast(out ? 'Zurückgeholt' : 'Weggelegt'); render(); opt.onChange && opt.onChange(it); }, { icon: out ? 'undo' : 'x', cls: out ? 'out-on' : '' }),
       btn(title ? 'Titel ändern' : 'Titel', async () => {
         const t = await askText({ title: 'Titel', text: 'Ein paar Worte zu diesem Bild, wie auf der Rückseite eines Abzugs.', value: title, placeholder: 'zum Beispiel: Abendlicht am See', ok: 'Fertig', max: 120 });
         if (t === null) return;

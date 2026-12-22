@@ -158,18 +158,91 @@ export function unitRep(u) {
   return first ? repOf(first) : null;
 }
 
-/** the next stage: whole moments in time order until about `limit` pictures; a single larger moment is cut into parts */
-export function planStage(limit = 60) {
-  const units = [];
+// ---------------------------------------------------------------- her settings for the first pass (Marc, 22.12.2026; PHOTOS D-028)
+export const STAGE_SIZES = [20, 40, 60, 80];
+/** pictures per stage (a series counts as one): her setting in Einstellungen, 40 by default */
+export function stageSize() { const n = +Work.s.ui.stageSize; return STAGE_SIZES.includes(n) ? n : 40; }
+
+/** where she begins: 'new' (newest first), 'old' (oldest first), { year } (that year, onwards in time,
+ *  then the years before it); null while she has not chosen (nothing is chosen for her) */
+export function sortOrder() {
+  const o = Work.s.ui.order;
+  if (o === 'new' || o === 'old') return o;
+  if (o && typeof o === 'object' && +o.year > 0) return { year: +o.year };
+  return null;
+}
+
+/** the years that still have pictures to look at, oldest first */
+export function openYears() {
+  const ys = new Set();
+  for (const m of Cat.moments) if (m.kind !== 'u' && unitsOf(m).length) for (const it of m.items) if (it.y) ys.add(it.y);
+  return [...ys].sort((a, b) => a - b);
+}
+
+/** the moments in her order: a day keeps its own course from morning to evening (also when she goes
+ *  backwards in time), pictures without a date come last */
+export function momentsInOrder(order = sortOrder()) {
+  const days = [], undated = [];
   for (const m of Cat.moments) {
-    const u = unitsOf(m);
-    if (!u.length) continue;
-    if (units.length && units.length + u.length > limit) break;
-    units.push(...(units.length ? u : u.slice(0, limit)));
-    if (units.length >= limit) break;
+    if (m.kind === 'u') { undated.push(m); continue; }
+    const d = m.items[0].t.slice(0, 10);
+    const last = days[days.length - 1];
+    if (last && last.d === d) last.ms.push(m); else days.push({ d, y: +d.slice(0, 4), ms: [m] });
+  }
+  let seq = days;
+  if (order === 'new') seq = days.slice().reverse();
+  else if (order && order.year) {
+    const k = days.findIndex(x => x.y >= order.year);
+    if (k > 0) seq = days.slice(k).concat(days.slice(0, k));
+  }
+  return seq.flatMap(x => x.ms).concat(undated);
+}
+
+/** the next stage: `limit` units in her order; a day that does not fit goes on in the next stage */
+export function planStage(limit = stageSize(), order = sortOrder()) {
+  const units = [];
+  for (const m of momentsInOrder(order)) {
+    for (const u of unitsOf(m)) { units.push(u); if (units.length >= limit) return units; }
   }
   return units;
 }
+
+/** how far she is: pictures looked at, of all pictures of her collection */
+export function sortProgress() {
+  let seen = 0;
+  for (const it of Cat.items) if (Work.isSeen(it.id)) seen++;
+  const total = Cat.items.length;
+  return { seen, total, pct: total ? Math.floor((100 * seen) / total) : 0 };
+}
+
+/** her years as a journey: per year all pictures and those she has seen (pictures without a date are not on it) */
+export function yearsJourney() {
+  const map = new Map();
+  for (const it of Cat.items) {
+    if (!it.y) continue;
+    let r = map.get(it.y);
+    if (!r) map.set(it.y, (r = { y: it.y, total: 0, seen: 0 }));
+    r.total++;
+    if (Work.isSeen(it.id)) r.seen++;
+  }
+  return [...map.values()].sort((a, b) => a.y - b.y);
+}
+
+/** the visited years in her words: "2022 bis 2024", "2019", "2005 bis 2007 und 2016 bis 2024"
+ *  (years without pictures do not break a run: neighbours are neighbours in her collection) */
+export function yearsText(visited, all) {
+  const idx = new Map(all.map((y, i) => [y, i]));
+  const runs = [];
+  for (const y of [...visited].sort((a, b) => a - b)) {
+    const r = runs[runs.length - 1];
+    if (r && idx.get(y) === idx.get(r[1]) + 1) r[1] = y; else runs.push([y, y]);
+  }
+  const parts = runs.map(([a, b]) => (a === b ? String(a) : `${a} bis ${b}`));
+  return parts.length > 2 ? parts.slice(0, 2).join(', ') + ' und weitere' : parts.join(' und ');
+}
+
+/** units still to look at, all moments together */
+export function unitsLeft() { let n = 0; for (const m of Cat.moments) n += unitsOf(m).length; return n; }
 
 /** what a stage covers, in her words ("Mai 2015", "Mai bis Juli 2015", "Ohne festen Platz") */
 export function stageLabel(units) {
@@ -178,7 +251,10 @@ export function stageLabel(units) {
   const dated = ms.filter(m => m.kind !== 'u');
   if (!dated.length) return 'Ohne festen Platz';
   const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
-  const a = dated[0].items[0].t, b = dated[dated.length - 1].items[dated[dated.length - 1].items.length - 1].t;
+  const ts = [];
+  for (const u of units) { const m = Cat.moments[u.m]; if (m && m.kind !== 'u') { const it = Cat.get(u.ids[0]); if (it && it.t) ts.push(it.t); } }
+  ts.sort();
+  const a = ts[0], b = ts[ts.length - 1];
   const ya = a.slice(0, 4), yb = b.slice(0, 4), ma = MON[+a.slice(5, 7) - 1], mb = MON[+b.slice(5, 7) - 1];
   let s;
   if (ya === yb && ma === mb) s = `${ma} ${ya}`;
@@ -187,5 +263,9 @@ export function stageLabel(units) {
   return dated.length < ms.length ? s + ' und Bilder ohne festen Platz' : s;
 }
 
-/** about how long a stage takes (a calm swipe is about 12 seconds) */
-export function stageMinutes(n) { return Math.max(3, Math.round(n * 12 / 60)); }
+/** about how long a stage takes at her own pace (measured while she sorts); 0 while it is not known */
+export function stageMinutes(n) {
+  const p = Work.s.ui.pace;
+  if (!p || !(p.n >= 30) || !(p.sec > 0)) return 0;
+  return Math.max(1, Math.round((n * (p.sec / p.n)) / 60));
+}

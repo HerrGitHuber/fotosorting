@@ -53,13 +53,9 @@ export function playShow(sid, opt = {}) {
   if (sh.src && sh.src.dayone && !Work.s.ui.dayoneSeen) Work.setUI({ dayoneSeen: true });
   play(sh, its, {
     first: opt.first,
-    onEnd: () => {
-      if (sh.src && sh.src.dayone && !Work.s.ui.dayoneAsked) {
-        Work.setUI({ dayoneAsked: true });
-        ask({ title: 'Deine erste Diashow ist fertig', text: 'Gefällt sie dir so? Du kannst Bilder herausnehmen, eine andere Musik wählen oder das Aussehen ändern.', yes: 'Etwas ändern', no: 'So ist sie schön' })
-          .then(yes => { if (yes) go(`#/diashow/${encodeURIComponent(sid)}`); else go('#/'); });
-      }
-    },
+    // after the welcome show she is back on the start page, where her journey begins: one decision, nothing
+    // to edit (editing shows belongs to "Mehr"; PHOTOS D-027, L-014)
+    onEnd: () => { if (sh.src && sh.src.dayone && location.hash.replace(/^#\/?/, '') === '') go('#/'); },
   });
 }
 
@@ -82,7 +78,7 @@ export function renderList() {
         h('button', { class: 'round', type: 'button', 'aria-label': 'Abspielen', onclick: e => { e.stopPropagation(); playShow(sh.id); } }, icon('play'))));
     }
     page.append(list);
-    el.replaceChildren(topbar({ back: () => go('#/'), title: 'Meine Diashows' }), page);
+    el.replaceChildren(topbar({ back: () => go('#/mehr'), title: 'Meine Diashows' }), page);
   };
   draw();
   const off = onChange(w => { if (w === 'shows' || w === 'undo') draw(); });

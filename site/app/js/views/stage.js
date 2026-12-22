@@ -1,20 +1,21 @@
-// A stage (Etappe) of her journey, after prototype P1: one picture at a time, full screen, dark.
-// Swipe right "Behalten", up "Lieblingsbild", left "Aussortieren"; the same as buttons below.
-// About 60 pictures, then the end: today's treasures as a short show, and the stage lights up
-// on the path of the home screen (concept v3, PHOTOS D-027).
+// A part of her journey (internally a "stage"), after prototype P1: one picture at a time, full screen, dark.
+// Swipe right "Behalten", up "Lieblingsbild", left "Weglegen"; the same as buttons below.
 // The first pass is one task only, the ABC of professional photo organizers: A Lieblingsbild,
-// B Behalten, C Aussortieren (never deleted). Albums are a separate, later step (KNOW Research-First-Pass).
+// B Behalten, C Weglegen (never deleted); albums are a later step (KNOW Research-First-Pass, D-028).
+// A part is her number of pictures (Einstellungen, 40 by default) in the order she chose. Its end is a
+// milestone, never a stop: "Weiter" goes straight on, "Pause" at any time (Marc: the app never patronizes).
+// Pleasure, not work (Marc, 22.12.2026; PHOTOS L-014): no word of work ("Etappe", "geschafft", "sortieren"),
+// nothing that counts (no "noch 33", no percent); progress is her years lighting up (PLAN Journey §5, §6).
 import { h, icon } from '../ui.js';
 import { Cat, momentLabel } from '../catalog.js';
 import { Work } from '../work.js';
-import { planStage, unitRep, stageLabel } from '../model.js';
+import { planStage, unitRep, stageLabel, sortOrder, yearsJourney, yearsText, favItems } from '../model.js';
 import { largeURL, smallURL } from '../img.js';
 import { go } from '../layers.js';
 import { openBig } from '../bigview.js';
 import { play } from '../player.js';
 import { defaultMusic } from './shows.js';
 
-export const LIMIT = 60;
 const DAY = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 const seen = u => u.ids.every(id => Work.isSeen(id));
@@ -28,18 +29,20 @@ export function stageInProgress() {
   return pos < st.units.length ? st : null;
 }
 
-/** what the next stage would be, without keeping it (for the home screen) */
+/** what the next stage would be, without keeping it (for the home screen); null before she chose where to begin */
 export function peekStage() {
   const st = stageInProgress();
   if (st) return st;
-  const units = planStage(LIMIT);
+  if (!sortOrder()) return null;
+  const units = planStage();
   return units.length ? { n: (Work.s.ui.stages || []).length + 1, units, pos: 0 } : null;
 }
 
 function startStage() {
   const st = stageInProgress();
   if (st) return st;
-  const units = planStage(LIMIT);
+  if (!sortOrder()) return null;
+  const units = planStage();
   if (!units.length) return null;
   const fresh = { n: (Work.s.ui.stages || []).length + 1, units, pos: 0, started: new Date().toISOString() };
   Work.setUI({ stage: fresh });
@@ -52,11 +55,12 @@ function dateOf(it) {
 }
 
 export function render() {
-  const st = startStage();
   const el = h('div', { class: 'view' });
+  let st = startStage();
   if (!st) { setTimeout(() => go('#/'), 0); return { el }; }
-  let phase = 'swipe', busy = false, drag = null, ended = null, disposed = false;
-  const hist = [];                 // positions decided in this sitting, for "Zurück"
+  let phase = 'swipe', busy = false, drag = null, ended = null, endedStage = null, disposed = false;
+  let lastAt = performance.now(), endAt = 0;
+  let hist = [];                   // positions decided in this stage, for "Zurück"
 
   const advance = () => { while (st.pos < st.units.length && seen(st.units[st.pos])) st.pos++; };
   advance();
@@ -65,7 +69,6 @@ export function render() {
   function draw() {
     if (disposed) return;
     if (phase === 'end') return drawEnd();
-    if (phase === 'bye') return drawBye();
     if (st.pos >= st.units.length) return finish();
     const u = st.units[st.pos], it = unitRep(u);
     if (!it) { st.pos++; return draw(); }
@@ -74,15 +77,18 @@ export function render() {
     const undo = h('button', { class: 'sw-undo', type: 'button', onclick: undoLast, disabled: hist.length && Work.lastIsStage() ? null : true }, '↶ Zurück');
     el.replaceChildren(h('div', { class: 'sw' },
       h('div', { class: 'sw-bar' }, undo,
-        h('div', { class: 'sw-evt' }, h('b', null, momentLabel(m)), h('span', null, `Etappe ${st.n} · noch ${st.units.length - st.pos} ${st.units.length - st.pos === 1 ? 'Bild' : 'Bilder'}`)),
+        h('div', { class: 'sw-evt' }, h('b', null, momentLabel(m))),
         h('button', { class: 'sw-pause', type: 'button', onclick: () => go('#/') }, 'Pause')),
       h('div', { class: 'sw-prog' }, h('i', { style: { width: Math.round(100 * st.pos / st.units.length) + '%' } })),
       stage,
       h('div', { class: 'sw-acts' },
-        h('button', { class: 'sw-b out', type: 'button', onclick: () => fly('out') }, '← Aussortieren'),
+        h('button', { class: 'sw-b out', type: 'button', onclick: () => fly('out') }, '← Weglegen'),
         h('button', { class: 'sw-b fav', type: 'button', onclick: () => fly('fav') }, '♥ Lieblingsbild'),
         h('button', { class: 'sw-b keep', type: 'button', onclick: () => fly('keep') }, 'Behalten →')),
-      h('div', { class: 'sw-hint' }, 'Wischen geht auch: nach rechts behalten, nach oben Lieblingsbild, nach links aussortieren. Nichts wird gelöscht.')));
+      // the hint helps in the first two stages; after that she knows it
+      (Work.s.ui.stages || []).length < 2
+        ? h('div', { class: 'sw-hint' }, 'Wischen geht auch: nach rechts behalten, nach oben Lieblingsbild, nach links weglegen. Gelöscht wird nichts.')
+        : h('div', { class: 'sw-hint' })));
     const nu = st.units.slice(st.pos + 1).find(x => !seen(x));
     if (nu && unitRep(nu)) stage.append(card(unitRep(nu), nu, 'nxt'));
     stage.append(card(it, u, 'cur'));
@@ -92,7 +98,7 @@ export function render() {
   }
 
   function card(it, u, cls) {
-    const c = h('div', { class: `sw-card ${cls}`, 'data-w': it.w || 4, 'data-h': it.h || 3 });
+    const c = h('div', { class: `sw-card ${cls}`, 'data-w': it.w || 4, 'data-h': it.h || 3, 'data-id': it.id });
     if (it.kind === 'v' || (it.flags & 32)) {
       c.append(h('div', { class: 'film' }, icon(it.kind === 'v' ? 'film' : 'one'), h('div', null, it.kind === 'v' ? 'Ein Film · antippen zum Abspielen' : 'Antippen zum Ansehen')));
     } else {
@@ -105,7 +111,7 @@ export function render() {
     c.append(h('div', { class: 'sw-meta' }, dateOf(it)));
     if (it.flags & 1) c.append(h('div', { class: 'sw-badge' }, 'Wirkt unscharf'));
     else if (it.flags & 2) c.append(h('div', { class: 'sw-badge' }, 'Sehr dunkel'));
-    c.append(h('div', { class: 'sw-stamp st-keep' }, 'Behalten'), h('div', { class: 'sw-stamp st-out' }, 'Aussortieren'), h('div', { class: 'sw-stamp st-fav' }, '♥ Lieblingsbild'));
+    c.append(h('div', { class: 'sw-stamp st-keep' }, 'Behalten'), h('div', { class: 'sw-stamp st-out' }, 'Weglegen'), h('div', { class: 'sw-stamp st-fav' }, '♥ Lieblingsbild'));
     if (u.ids.length > 1) {
       const ths = h('div', { class: 'sw-ths' });
       for (const id of u.ids.slice(0, 8)) {
@@ -198,7 +204,7 @@ export function render() {
     const nx = el.querySelector('.sw-card.nxt');
     if (nx) { nx.style.transition = 'transform .3s ease, opacity .3s ease'; nx.style.opacity = '1'; nx.style.transform = 'translate(-50%,-50%) scale(1)'; }
     try { if (kind === 'fav' && navigator.vibrate) navigator.vibrate(12); } catch (_) { /* */ }
-    setTimeout(() => { busy = false; decide(kind); }, 330);
+    setTimeout(() => { busy = false; if (!disposed) decide(kind); }, 330);
   }
 
   function decide(kind) {
@@ -208,7 +214,14 @@ export function render() {
     hist.push(st.pos);
     st.pos++;
     advance();
-    Work.setUI({ stage: st });
+    // her own pace, for "etwa N Minuten" on the start page (pauses longer than two minutes do not count)
+    const now = performance.now(), patch = { stage: st };
+    if (now - lastAt < 120000) {
+      const p = Object.assign({ n: 0, sec: 0 }, Work.s.ui.pace);
+      patch.pace = { n: p.n + 1, sec: Math.round((p.sec + Math.min(30, (now - lastAt) / 1000)) * 10) / 10 };
+    }
+    lastAt = now;
+    Work.setUI(patch);
     draw();
   }
 
@@ -221,7 +234,7 @@ export function render() {
     draw();
   }
 
-  // ------------------------------------------------------------------ the end of the stage
+  // ------------------------------------------------------------------ the end of a stage: a milestone, never a stop
   function finish() {
     const reps = st.units.map(unitRep).filter(Boolean);
     const favs = reps.filter(it => Work.isFav(it.id));
@@ -231,52 +244,83 @@ export function render() {
       cover: (favs[0] || reps.find(r => r.kind === 'p') || {}).id || null,
       favIds: favs.map(f => f.id).slice(0, 80), at: new Date().toISOString(),
     };
+    endedStage = st;
     Work.setUI({ stage: null, stages: (Work.s.ui.stages || []).concat([entry]) });
     ended = entry;
     phase = 'end';
+    endAt = performance.now();
+    draw();
+  }
+
+  /** "Weiter": the next stage at once, in the same screen */
+  function next() {
+    const fresh = startStage();
+    if (!fresh) { go('#/'); return; }
+    st = fresh; hist = []; ended = null; endedStage = null; phase = 'swipe';
+    lastAt = performance.now();
+    advance();
+    draw();
+  }
+
+  /** "Zurück" on the end screen: the last picture of the stage comes back */
+  function undoFromEnd() {
+    if (!hist.length || !Work.lastIsStage() || !endedStage) return;
+    Work.undoLast();
+    const stages = (Work.s.ui.stages || []).slice(0, -1);
+    st = endedStage;
+    st.pos = hist.pop();
+    Work.setUI({ stage: st, stages });
+    ended = null; endedStage = null; phase = 'swipe';
     draw();
   }
 
   function drawEnd() {
-    const favs = (ended.favIds || []).map(id => Cat.get(id)).filter(Boolean);
-    const mos = h('div', { class: 'j-mos' }, favs.slice(0, 24).map(it => { const im = h('img', { alt: '' }); smallURL(it).then(u => { im.src = u; }).catch(() => {}); return im; }));
-    const panel = favs.length
-      ? h('div', { class: 'j-panel' }, h('p', { class: 'j-hello' }, 'Geschafft.'),
-        h('h1', { class: 'j-big' }, favs.length === 1 ? 'Ein Lieblingsbild aus dieser Etappe' : `${favs.length} Lieblingsbilder aus dieser Etappe`),
-        h('p', { class: 'j-facts' }, ended.label),
-        mos,
-        h('button', { class: 'j-go', type: 'button', onclick: () => playTreasures(favs) }, '▶ Deine Schätze von heute'), h('br'),
-        h('button', { class: 'j-sec', type: 'button', onclick: () => { phase = 'bye'; draw(); } }, 'Ohne Diashow weiter'))
-      : h('div', { class: 'j-panel' }, h('p', { class: 'j-hello' }, 'Geschafft.'),
-        h('h1', { class: 'j-big' }, 'Diesmal war kein Lieblingsbild dabei'),
-        h('p', { class: 'j-facts' }, 'Auch das ist eine Entscheidung. Alle Bilder bleiben in deiner Sammlung.'),
-        h('button', { class: 'j-go', type: 'button', onclick: () => { phase = 'bye'; draw(); } }, 'Weiter'));
-    el.replaceChildren(h('div', { class: 'j-scr' }, panel));
+    const favs = (ended.favIds || []).map(id => Cat.get(id)).filter(it => it && Work.isFav(it.id));
+    const nextUp = peekStage();
+    const units = endedStage ? endedStage.units : [];
+    // the end is always beautiful pictures: her new favourites, or else what she kept of this time
+    const kept = units.map(unitRep).filter(it => it && it.kind === 'p' && !(it.flags & 32) && !Work.isOut(it.id));
+    const shown = favs.length ? favs : kept.slice(0, 8);
+    const mos = shown.length
+      ? h('div', { class: 'j-mos' }, shown.slice(0, 24).map(it => { const im = h('img', { alt: '' }); smallURL(it).then(u => { im.src = u; }).catch(() => {}); return im; }))
+      : null;
+    const lit = [...new Set(units.map(u => (Cat.get(u.ids[0]) || {}).y).filter(Boolean))];
+    let pre, title, facts = null;
+    if (!nextUp) { pre = ended.label; title = 'Durch alle Jahre gereist'; facts = 'Was du mit deinen Bildern machen kannst, findest du unter „Mehr“.'; }
+    else if (favs.length) { pre = ended.label; title = favs.length === 1 ? 'Ein neues Lieblingsbild' : `${favs.length} neue Lieblingsbilder`; }
+    else { pre = 'Diesmal ohne neues Lieblingsbild.'; title = ended.label; }
+    const undo = h('button', { class: 'sw-undo j-undo', type: 'button', onclick: undoFromEnd, disabled: hist.length && Work.lastIsStage() ? null : true }, '↶ Zurück');
+    el.replaceChildren(h('div', { class: 'j-scr j-end' }, undo, h('div', { class: 'j-panel' },
+      h('p', { class: 'j-hello' }, pre),
+      h('h1', { class: 'j-big' }, title),
+      facts ? h('p', { class: 'j-facts' }, facts) : null,
+      mos,
+      nextUp
+        ? h('button', { class: 'j-go', type: 'button', onclick: next }, 'Weiter')
+        : h('button', { class: 'j-go', type: 'button', onclick: () => go('#/') }, 'Zur Startseite'),
+      h('div', { class: 'j-row' },
+        favs.length ? h('button', { class: 'j-sec', type: 'button', onclick: () => playTreasures(favs) }, '▶ Als Diashow ansehen') : null,
+        nextUp ? h('button', { class: 'j-sec', type: 'button', onclick: () => go('#/') }, 'Pause') : null),
+      nextUp ? h('p', { class: 'j-small' }, `Als Nächstes: ${stageLabel(nextUp.units)}`) : null,
+      h('div', { class: 'j-path' }, journeySVG(lit), h('p', { class: 'p-text' }, journeyText())))));
   }
 
   async function playTreasures(favs) {
     let music = [];
     try { music = await defaultMusic(); } catch (e) { /* the show runs without music */ }
-    const sh = { id: 'etappe-' + ended.n, title: 'Deine Schätze von heute', look: 'kenburns', speed: 'mittel', music, items: favs.map(f => f.id) };
-    play(sh, favs.filter(f => f.kind === 'p'), { onEnd: () => { phase = 'bye'; draw(); } });
+    const sh = { id: 'etappe-' + ended.n, title: `${ended.label}: deine Lieblingsbilder`, look: 'kenburns', speed: 'mittel', music, items: favs.map(f => f.id) };
+    play(sh, favs.filter(f => f.kind === 'p'), { onEnd: () => draw() });
   }
 
-  function drawBye() {
-    const next = peekStage();
-    const done = (Work.s.ui.stages || []).length;
-    const path = h('div', { class: 'j-path' }, pathSVG(done, !!next));
-    el.replaceChildren(h('div', { class: 'j-scr' }, h('div', { class: 'j-panel' },
-      h('p', { class: 'j-hello' }, 'Für heute geschafft.'),
-      h('h1', { class: 'j-big', style: { fontSize: 'clamp(30px,4.4vw,44px)' } }, next ? 'Nächstes Mal: ' + stageLabel(next.units) : 'Alles durchgesehen'),
-      h('p', { class: 'j-facts' }, next ? 'Es geht genau dort weiter.' : 'Jedes Bild hat seinen Platz gefunden.'),
-      path,
-      h('button', { class: 'j-go', type: 'button', onclick: () => go('#/') }, 'Zur Startseite'), h('br'),
-      next ? h('button', { class: 'j-sec', type: 'button', onclick: () => { location.hash = '#/etappe/' + Date.now(); } }, 'Noch eine Etappe') : null)));
-  }
-
-  // keys on a PC: arrows decide, Backspace takes back
+  // keys on a PC: arrows decide, Backspace takes back; on the end screen Enter or the right arrow goes on
   const onKey = e => {
-    if (phase !== 'swipe' || document.querySelector('#layer .veil, #layer .bigroot, #layer .player')) return;
+    if (document.querySelector('#layer .veil, #layer .bigroot, #layer .player')) return;
+    if (phase === 'end') {
+      if (e.key === 'Backspace') { e.preventDefault(); undoFromEnd(); return; }
+      if ((e.key === 'Enter' || e.key === 'ArrowRight') && !(e.target && e.target.closest && e.target.closest('button'))
+        && performance.now() - endAt > 700 && peekStage()) { e.preventDefault(); next(); }
+      return;
+    }
     if (e.key === 'ArrowRight') { e.preventDefault(); fly('keep'); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); fly('out'); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); fly('fav'); }
@@ -289,25 +333,43 @@ export function render() {
   return { el, dispose: () => { disposed = true; document.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); } };
 }
 
-/** the path of finished stages: a gentle wave, one light per stage, the next one glowing (never what is left) */
-export function pathSVG(done, hasNext) {
-  const W = 1000, H = 130, show = Math.min(done, 28), n = show + (hasNext ? 1 : 0);
-  const y = x => 66 + 26 * Math.sin((x / W) * Math.PI * 2.2 + 0.6);
+const NS = 'http://www.w3.org/2000/svg';
+
+/** the time river: her years from the oldest (left) to the newest (right); visited years light up, the year
+ *  of the next picture glows; nothing counts down (PLAN Journey §5). `lit`: years that just lit up. */
+export function journeySVG(lit = []) {
+  const years = yearsJourney();
+  const W = 1000, H = 150, n = years.length, r = n > 40 ? 5 : 7;
+  const y = x => 66 + 24 * Math.sin((x / W) * Math.PI * 2.2 + 0.6);
   const pts = [];
   for (let x = 20; x <= W - 20; x += 10) pts.push(`${x},${y(x).toFixed(1)}`);
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const nx = peekStage();
+  const nu = nx && nx.units[nx.pos || 0];
+  const cur = nu ? (Cat.get(nu.ids[0]) || {}).y || 0 : 0;
+  const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', done ? `${done} Etappen geschafft` : 'Der Weg beginnt hier');
+  svg.setAttribute('aria-label', 'Deine Jahre');
   let inner = `<polyline class="p-line" points="${pts.join(' ')}"/>`;
-  for (let k = 0; k < n; k++) {
-    const x = n === 1 ? W / 2 : 50 + (k * (W - 100)) / Math.max(1, n - 1);
-    const cy = y(x).toFixed(1);
-    const isNext = hasNext && k === n - 1;
-    inner += isNext
-      ? `<circle class="p-glow" cx="${x.toFixed(1)}" cy="${cy}" r="18"/><circle class="p-next" cx="${x.toFixed(1)}" cy="${cy}" r="10"/>`
-      : `<circle class="p-done" cx="${x.toFixed(1)}" cy="${cy}" r="10"/>`;
-  }
+  years.forEach((Y, k) => {
+    const x = n === 1 ? W / 2 : 50 + (k * (W - 100)) / (n - 1), cy = y(x);
+    const cls = Y.seen >= Y.total ? 'p-done' : Y.seen > 0 ? 'p-part' : 'p-open';
+    if (Y.y === cur) inner += `<circle class="p-glow" cx="${x.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r * 2.6}"/>`;
+    inner += `<circle class="${cls}${lit.includes(Y.y) ? ' p-new' : ''}" cx="${x.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}"/>`;
+    if (Y.y === cur) inner += `<text class="p-year cur" x="${x.toFixed(1)}" y="${(cy - r - 16).toFixed(1)}" text-anchor="middle">${Y.y}</text>`;
+    else if (k === 0 || k === n - 1) inner += `<text class="p-year" x="${x.toFixed(1)}" y="${(cy + r + 30).toFixed(1)}" text-anchor="middle">${Y.y}</text>`;
+  });
   svg.innerHTML = inner;
   return svg;
+}
+
+/** the line under the time river: where she has been and what she found */
+export function journeyText() {
+  const years = yearsJourney();
+  const visited = years.filter(Y => Y.seen > 0).map(Y => Y.y);
+  const nf = favItems().length;
+  const found = nf ? ` · ${nf === 1 ? 'ein Lieblingsbild' : nf.toLocaleString('de-DE') + ' Lieblingsbilder'} gefunden` : '';
+  if (!visited.length) return 'Hier beginnt deine Reise durch die Jahre.';
+  if (years.every(Y => Y.seen >= Y.total)) return 'Alle Jahre besucht' + found;
+  return 'Schon besucht: ' + yearsText(visited, years.map(Y => Y.y)) + found;
 }

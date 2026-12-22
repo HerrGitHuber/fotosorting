@@ -2,7 +2,8 @@
 """Seeded random use of the app, like a person who taps anything in any order, goes back,
 reloads, and pulls the disk. After every step: no script error, something on screen, her
 work consistent; after a reload: nothing lost.
-usage: app_random.py <prepared sample disk> [seeds] [steps]"""
+usage: app_random.py <prepared sample disk> [seeds] [steps] [stage]
+("stage": she has chosen where to begin and mostly sorts: most jumps go to the stage)"""
 import json
 import os
 import random
@@ -23,7 +24,9 @@ CLICKABLE = ("#layer .bigroot button, #layer .bigroot .chip, #layer .sheet butto
              "#layer .tools button, #layer .chip, #layer .stage .nav, "
              "#app button, #app .tile, #app .chip, #app .door, #app .album-card, #app .month, #app .event-row, #app .show-card, "
              "#app .track, #app .look, #app .station, #app .main-card, #app .card[role=button], #app .seg button")
-ROUTES = ["#/", "#/durchsehen", "#/regal", "#/diashows", "#/jahre", "#/jahr/2011", "#/monat/2004-07", "#/ohne-platz", "#/neu", "#/einstellungen", "#/stapel/lieblinge", "#/stapel/aussortiert"]
+ROUTES = ["#/", "#/etappe", "#/mehr", "#/etappe", "#/regal", "#/diashows", "#/jahre", "#/jahr/2011", "#/monat/2004-07", "#/ohne-platz", "#/neu", "#/einstellungen", "#/stapel/lieblinge", "#/stapel/aussortiert"]
+STAGE_ROUTES = ["#/etappe"] * 5 + ["#/", "#/mehr", "#/einstellungen"]
+FOCUS = sys.argv[4] if len(sys.argv) > 4 else ""
 STATE_JS = "JSON.stringify((({ui, seq, ...rest}) => rest)(window.App.Work.s))"
 CHECK_JS = r"""() => {
   const W = window.App.Work.s, ids = new Set(W.albums.map(a => a.id));
@@ -33,6 +36,14 @@ CHECK_JS = r"""() => {
     for (const a of (r.a || [])) if (!ids.has(a)) bad.push('unknown album ' + a + ' at ' + id);
   }
   for (const s of W.shows) for (const id of s.items) if (!window.App.Cat.get(id)) bad.push('show item missing ' + id);
+  const st = W.ui.stage, done = W.ui.stages || [];
+  if (st) {
+    if (!Array.isArray(st.units) || !(st.pos >= 0) || st.pos > st.units.length) bad.push('stage position ' + st.pos + ' of ' + (st.units || []).length);
+    else for (const u of st.units) if (!u.ids.every(id => window.App.Cat.get(id))) { bad.push('stage unit missing'); break; }
+    if (st.n !== done.length + 1) bad.push('stage number ' + st.n + ' after ' + done.length + ' stages');
+  }
+  done.forEach((d, i) => { if (d.n !== i + 1) bad.push('finished stage ' + i + ' has number ' + d.n); });
+  if (W.ui.stageSize != null && ![20, 40, 60, 80].includes(W.ui.stageSize)) bad.push('stage size ' + W.ui.stageSize);
   for (const sh of document.querySelectorAll('#layer .sheet')) {
     const r = sh.getBoundingClientRect();
     const el = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(40, r.height / 2));
@@ -41,6 +52,9 @@ CHECK_JS = r"""() => {
   const app = document.getElementById('app'), layer = document.getElementById('layer');
   const txt = app.innerText + '\n' + layer.innerText;
   if (/\b(null|undefined|NaN)\b/.test(txt)) bad.push('the screen shows ' + txt.match(/\b(null|undefined|NaN)\b/)[0]);
+  const vis = [...document.querySelectorAll('#app, #layer')].map(n => { const c = n.cloneNode(true); c.querySelectorAll('pre').forEach(p => p.remove()); return c.innerText; }).join('\n');
+  const work = vis.match(/(etappe|geschafft|erledigt|arbeit|sortier|durchseh|durchgeseh|fortschritt|aufgabe|pflicht)|\d\s?%|\bnoch \d/i);   // pleasure, not work (PHOTOS L-014)
+  if (work) bad.push('work word or counter on screen: ' + work[0]);
   const empty = !app.innerText.trim() && !layer.innerText.trim() && !layer.querySelector('.player');
   return { bad, empty, seq: W.seq };
 }"""
@@ -69,6 +83,10 @@ def run_seed(b, seed, steps, src, log):
             pg.fill(".welcome input", "Erika")
             pg.click("text=Los geht")
             pg.wait_for_timeout(500)
+        if FOCUS == "stage":
+            pg.evaluate("window.App.Work.setUI({ order: 'new', dayoneSeen: true })")
+            pg.evaluate("location.hash = '#/etappe'")
+            pg.wait_for_timeout(600)
         last_seq = 0
         gone = False
         expected = None
@@ -81,7 +99,7 @@ def run_seed(b, seed, steps, src, log):
                     pg.go_back(timeout=2000)
                 elif r < 0.12:
                     what = "route"
-                    pg.evaluate(f"location.hash = '{rnd.choice(ROUTES)}'")
+                    pg.evaluate(f"location.hash = '{rnd.choice(STAGE_ROUTES if FOCUS == 'stage' else ROUTES)}'")
                 elif r < 0.14:
                     what = "reload"
                     pg.evaluate("window.App.Work.flush()")
@@ -95,6 +113,19 @@ def run_seed(b, seed, steps, src, log):
                         a, bb = json.loads(before), json.loads(after or "{}")
                         diff = [k for k in set(a) | set(bb) if a.get(k) != bb.get(k)]
                         problems.append(f"step {step}: work changed across reload in {diff}")
+                elif r < 0.36 and not gone and pg.locator("#app .sw-card.cur").count() and not pg.locator("#layer .veil, #layer .player, #layer .bigroot").count():
+                    dx, dy = rnd.choice([(260, 0), (-260, 0), (0, -260), (60, 10), (-30, 40), (180, -170), (0, 200)])
+                    what = f"swipe {dx},{dy}"
+                    box = pg.locator("#app .sw-card.cur").bounding_box()
+                    if box:
+                        cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+                        pg.mouse.move(cx, cy)
+                        pg.mouse.down()
+                        pg.mouse.move(cx + dx, cy + dy, steps=rnd.choice([3, 8, 15]))
+                        pg.mouse.up()
+                elif r < 0.40 and not gone and pg.locator("#app .sw, #app .j-end").count():
+                    what = "key"
+                    pg.keyboard.press(rnd.choice(["ArrowRight", "ArrowLeft", "ArrowUp", "Backspace", "Enter"]))
                 elif r < 0.16 and not gone:
                     what = "pull the disk"
                     pg.evaluate(f"fetch('/__test/gone/1')")
@@ -156,7 +187,8 @@ def run_seed(b, seed, steps, src, log):
         if gone:
             pg.evaluate("fetch('/__test/gone/0')")
             pg.wait_for_timeout(2600)
-        # the work must reach the disk
+        # the work must reach the disk (a decision still flying lands about 330 ms after its tap)
+        pg.wait_for_timeout(600)
         pg.evaluate("window.App.Work.flush()")
         pg.wait_for_timeout(600)
         mem = json.loads(pg.evaluate("JSON.stringify(window.App.Work.s)"))

@@ -6,7 +6,6 @@ import { h, notice, btn, icon } from './ui.js';
 import { go, layersOpen, dropAll } from './layers.js';
 import { flushPendingVoices } from './bigview.js';
 import * as Home from './views/home.js';
-import * as Review from './views/review.js';
 import * as Shelf from './views/shelf.js';
 import * as Shows from './views/shows.js';
 import * as Years from './views/years.js';
@@ -23,7 +22,6 @@ const routes = [
   [/^$/, () => Home.render()],
   [/^etappe(?:\/\d+)?$/, () => Stage.render()],
   [/^mehr$/, () => More.render()],
-  [/^durchsehen(?:\/(\d+))?$/, m => Review.render(m[1] != null ? +m[1] : null)],
   [/^regal$/, () => Shelf.render()],
   [/^album\/(.+)$/, m => Shelf.renderAlbum(decodeURIComponent(m[1]))],
   [/^stapel\/(\w+)$/, m => Shelf.renderPile(m[1])],

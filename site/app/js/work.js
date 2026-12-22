@@ -162,7 +162,7 @@ export const Work = {
     });
   },
   setOut(ids, on) {
-    return this.tx(on ? 'Aussortiert' : 'Zurückgeholt', ids, () => {
+    return this.tx(on ? 'Weggelegt' : 'Zurückgeholt', ids, () => {
       for (const id of ids) { const r = this._rec(id); r.f = on ? (r.f | OUT) & ~FAV : r.f & ~OUT; this._tidy(id); }
     });
   },
@@ -170,7 +170,7 @@ export const Work = {
    *  kind 'keep' (stays, a heart given earlier stays too), 'fav' (Lieblingsbild), 'out' (aussortiert, the whole series);
    *  albums go to the picture itself. One step for "Zurück". */
   decideUnit(ids, rep, kind, albums = []) {
-    return this.tx(kind === 'fav' ? 'Lieblingsbild' : kind === 'out' ? 'Aussortiert' : 'Behalten', ids, () => {
+    return this.tx(kind === 'fav' ? 'Lieblingsbild' : kind === 'out' ? 'Weggelegt' : 'Behalten', ids, () => {
       for (const id of ids) {
         const r = this._rec(id);
         r.f |= SEEN;
@@ -269,6 +269,9 @@ export const Work = {
   removeShow(sid) { return this.tx('Diashow entfernt', [], () => { this.s.shows = this.s.shows.filter(s => s.id !== sid); }, { shows: true, what: 'shows' }); },
 
   setUI(patch) { Object.assign(this.s.ui, patch); this.touch('ui'); },
+  /** the sample disk starts again from nothing (Einstellungen, Für Marc; never offered on her disk). The new state
+   *  gets a higher number than the old one, so neither the tablet's copy nor the disk's copy comes back. */
+  startOver() { const seq = this.s.seq; this.s = Object.assign(blank(), { seq }); this.undo = []; this.touch('reset'); },
   setName(name) { this.s.name = name.trim().slice(0, 40); this.touch('name'); },
 };
 

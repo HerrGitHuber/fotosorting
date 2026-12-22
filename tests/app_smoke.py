@@ -37,39 +37,37 @@ def main():
                 base = f"http://127.0.0.1:{port}/app/index.html?disk=/disk/"
                 pg.goto(base)
                 pg.wait_for_timeout(1500)
-                shot = lambda name: pg.screenshot(path=os.path.join(out, f"{orient}-{name}.png"))
+                def shot(name):
+                    pg.screenshot(path=os.path.join(out, f"{orient}-{name}.png"))
+                    w = pg.evaluate("() => { const v = [...document.querySelectorAll('#app, #layer')].map(n => { const c = n.cloneNode(true); c.querySelectorAll('pre').forEach(p => p.remove()); return c.innerText; }).join(' '); const m = v.match(/(etappe|geschafft|erledigt|arbeit|sortier|durchseh|durchgeseh|fortschritt|aufgabe|pflicht)|\\d\\s?%|\\bnoch \\d/i); return m ? m[0] : ''; }")
+                    if w:
+                        problems.append(f"{orient} {name}: work word or counter on screen: {w}")
                 if pg.locator(".welcome input").count():
                     shot("00-welcome")
                     pg.fill(".welcome input", "Erika")
                     pg.click("text=Los geht")
                 pg.wait_for_timeout(1200)
                 shot("01-home")
-                for name, hash_ in (("02-review", "#/durchsehen"), ("03-shelf", "#/regal"), ("04-shows", "#/diashows"),
-                                    ("05-years", "#/jahre"), ("06-year", "#/jahr/2011"), ("07-month", "#/monat/2011-10"),
-                                    ("08-undated", "#/ohne-platz"), ("09-new", "#/neu"), ("10-settings", "#/einstellungen")):
+                for name, hash_ in (("01b-more", "#/mehr"), ("03-shelf", "#/regal"), ("04-shows", "#/diashows"),
+                                    ("05-years", "#/jahre"), ("06-year", "#/jahr/2012"), ("07-month", "#/monat/2012-06"),
+                                    ("08-undated", "#/ohne-platz"), ("09-new", "#/neu"), ("10-settings", "#/einstellungen"),
+                                    ("15-stack-out", "#/stapel/aussortiert"), ("16-stack-fav", "#/stapel/lieblinge")):
                     pg.evaluate(f"location.hash = '{hash_}'")
                     pg.wait_for_timeout(1300)
                     shot(name)
                 if orient == "landscape":
-                    pg.evaluate("location.hash = '#/durchsehen'")
-                    pg.wait_for_timeout(800)
-                    pg.locator(".tile .c-heart").first.click()
-                    pg.locator(".tile .c-out").nth(1).click()
-                    pg.wait_for_timeout(300)
-                    shot("11-review-marked")
-                    pg.locator(".chip.add").first.click()
-                    pg.fill(".sheet input", "Meer")
-                    pg.click(".sheet >> text=Album anlegen")
-                    pg.wait_for_timeout(500)
-                    shot("12-review-album")
+                    pg.evaluate("location.hash = '#/monat/2012-06'")
+                    pg.wait_for_timeout(900)
                     pg.locator(".tile img").nth(2).click()
                     pg.wait_for_timeout(1200)
                     shot("13-big")
+                    pg.click("#layer .chip.add")
+                    pg.fill(".sheet input", "Meer")
+                    pg.click(".sheet .btn.primary")
+                    pg.wait_for_timeout(600)
+                    shot("12-big-album")
                     pg.go_back()
                     pg.wait_for_timeout(400)
-                    pg.click("text=Eins nach dem anderen")
-                    pg.wait_for_timeout(1000)
-                    shot("14-single")
                 ctx.close()
             b.close()
     finally:

@@ -40,7 +40,7 @@ export function render() {
       page.append(h('h2', { class: 'section-title' }, 'Erlebnisse'));
       page.append(h('div', { class: 'event-list' }, [...Work.s.events].sort((a, b) => a.from.localeCompare(b.from)).map(e => eventRow(e))));
     }
-    el.replaceChildren(topbar({ back: () => go('#/'), title: 'Durch die Jahre', sub: years.length ? `${years[0]} bis ${years[years.length - 1]}` : '' }), page);
+    el.replaceChildren(topbar({ back: () => go('#/mehr'), title: 'Durch die Jahre', sub: years.length ? `${years[0]} bis ${years[years.length - 1]}` : '' }), page);
   };
   draw();
   const off = onChange(w => { if (w === 'events' || w === 'undo') draw(); });

@@ -48,7 +48,7 @@ export function photoGrid(items, opts = {}) {
           h('span', null, icon('heart'))));
       }
       if (opts.mode === 'review') {
-        t.append(h('button', { class: 'corner c-out', type: 'button', 'aria-label': out ? 'Zurückholen' : 'Aussortieren', onclick: e => { e.stopPropagation(); opts.onOut && opts.onOut(it); } },
+        t.append(h('button', { class: 'corner c-out', type: 'button', 'aria-label': out ? 'Zurückholen' : 'Weglegen', onclick: e => { e.stopPropagation(); opts.onOut && opts.onOut(it); } },
           h('span', null, icon(out ? 'undo' : 'x'))));
       }
     }

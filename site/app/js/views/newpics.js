@@ -153,7 +153,7 @@ export function render() {
   let grid = null;
   const draw = async () => {
     const page = h('div', { class: 'page' });
-    el.replaceChildren(topbar({ back: () => go('#/'), title: 'Neue Bilder', sub: 'von der Kamera und vom Tablet' }), page);
+    el.replaceChildren(topbar({ back: () => go('#/mehr'), title: 'Neue Bilder', sub: 'von der Kamera und vom Tablet' }), page);
     page.append(h('p', { class: 'muted', style: { marginTop: '14px' } }, 'Neue Fotos kommen am Computer in den Ordner „Neue Bilder“ auf der Festplatte. Hier erscheinen sie dann von selbst.'));
     try { await scan(); } catch (e) { if (e.name === 'DiskGone') { window.dispatchEvent(new CustomEvent('disk-gone')); return; } }
     if (pending && pending.length) {
@@ -170,7 +170,7 @@ export function render() {
       page.append(albumBar(() => its.filter(it => !Work.isOut(it.id)).map(it => it.id), { lead: 'Alle neuen Bilder in ein Album legen:' }));
       if (grid) grid.dispose();
       grid = photoGrid(its, { mode: 'review', onHeart: it => { Work.setFav([it.id], !Work.isFav(it.id)); grid.update(it.id); },
-        onOut: it => { const on = !Work.isOut(it.id); Work.setOut([it.id], on); toast(on ? 'Aussortiert' : 'Zurückgeholt'); grid.update(it.id); },
+        onOut: it => { const on = !Work.isOut(it.id); Work.setOut([it.id], on); toast(on ? 'Weggelegt' : 'Zurückgeholt'); grid.update(it.id); },
         onOpen: (it, list) => { Work.markSeen([it.id]); openBig(it, list, { onChange: () => grid.refresh() }); } });
       page.append(grid);
     } else if (!pending || !pending.length) {

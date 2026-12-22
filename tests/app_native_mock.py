@@ -128,7 +128,7 @@ def run(p, port, scenario, out, src):
             pg.fill(".welcome input", "Erika")
             pg.click("text=Los geht")
         pg.wait_for_timeout(1200)
-        pg.evaluate("location.hash = '#/durchsehen'")
+        pg.evaluate("location.hash = '#/monat/2012-06'")
         pg.wait_for_timeout(2500)
         res["pictures"] = pg.evaluate("[...document.querySelectorAll('.tile img')].filter(i => i.complete && i.naturalWidth > 0).length")
         res["notice_after"] = notice_text()[:200]
@@ -143,9 +143,15 @@ def run(p, port, scenario, out, src):
         res["restart_home"] = not pg.locator(".welcome input").count() and res["restart_pictures"] >= 4 \
             and not pg.locator("button:has-text('Festplatte auswählen')").count() and "nicht eingesteckt" not in notice_text()
         res["restart_via"] = pg.evaluate("App.Disk.viaBridge")
+        # her journey through the same read path: the big picture of the first part
+        pg.evaluate("App.Work.setUI({ order: 'new', dayoneSeen: true }); location.hash = '#/etappe'")
+        pg.wait_for_timeout(2500)
+        res["stage_picture"] = pg.evaluate("[...document.querySelectorAll('.sw-card.cur img.ph')].filter(i => i.complete && i.naturalWidth > 0).length")
+        if out:
+            pg.screenshot(path=os.path.join(out, f"native-{scenario}-stage.png"))
         expect_bridge = scenario in "BC"
         res["ok"] = res["welcome"] and res["pictures"] >= 4 and not res["notice_after"] and res["via"] == expect_bridge \
-            and res["restart_home"] and res["restart_via"] == expect_bridge
+            and res["restart_home"] and res["restart_via"] == expect_bridge and res["stage_picture"] == 1
     res["problems"] = problems[:5]
     b.close()
     return res

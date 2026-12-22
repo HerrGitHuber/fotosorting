@@ -11,8 +11,8 @@ import { newShowFrom } from './shows.js';
 
 const PILES = {
   lieblinge: { title: 'Lieblingsbilder', color: '#d6453d', icon: 'heart', items: favItems, sub: 'deine schönsten Bilder' },
-  offen: { title: 'Noch nicht einsortiert', color: '#8a8378', icon: 'stack', items: unsortedItems, sub: 'angesehen, noch in keinem Album' },
-  aussortiert: { title: 'Aussortiert', color: '#5c574f', icon: 'x', items: outItems, sub: 'beiseitegelegt, nichts ist gelöscht' },
+  offen: { title: 'Noch in keinem Album', color: '#8a8378', icon: 'stack', items: unsortedItems, sub: 'angesehen und behalten' },
+  aussortiert: { title: 'Weggelegt', color: '#5c574f', icon: 'x', items: outItems, sub: 'nichts davon ist gelöscht' },
 };
 
 function coverOf(items) {
@@ -38,7 +38,7 @@ export function render() {
       albums.map(a => { const its = albumItems(a.id); return card({ title: a.name, sub: plural(its.length, 'Bild', 'Bilder'), color: a.color, items: its, onclick: () => go(`#/album/${encodeURIComponent(a.id)}`) }); }),
       h('div', { class: 'card album-card', style: { borderStyle: 'dashed', justifyContent: 'center', alignItems: 'center', minHeight: '210px', color: 'var(--accent)' }, onclick: newAlbum },
         icon('plus'), h('div', { style: { fontWeight: 600, marginTop: '8px' } }, albums.length ? 'Neues Album' : 'Erstes Album anlegen'))));
-    if (!albums.length) page.prepend(h('p', { class: 'muted', style: { marginTop: '16px' } }, 'Alben entstehen beim Durchsehen mit einem Tipp. Ein Bild darf auch in mehreren Alben liegen; die farbigen Punkte zeigen, wo.'));
+    if (!albums.length) page.prepend(h('p', { class: 'muted', style: { marginTop: '16px' } }, 'Ein Album entsteht mit einem Tipp, wenn du ein Bild groß ansiehst. Ein Bild darf in mehreren Alben liegen; die farbigen Punkte zeigen, wo.'));
     page.append(h('h2', { class: 'section-title' }, 'Immer da'));
     const undated = undatedItems();
     page.append(h('div', { class: 'shelf' },
@@ -48,7 +48,7 @@ export function render() {
       page.append(h('h2', { class: 'section-title' }, 'Erlebnisse'));
       page.append(h('div', { class: 'shelf' }, Work.s.events.map(e => { const its = eventItems(e); return card({ title: e.name, sub: plural(its.length, 'Bild', 'Bilder'), color: e.color, items: its, pileIcon: 'flag', onclick: () => go(`#/erlebnis/${encodeURIComponent(e.id)}`) }); })));
     }
-    el.replaceChildren(topbar({ back: () => go('#/'), title: 'Mein Regal', sub: 'Alben, Lieblingsbilder und was beiseitegelegt ist' }), page);
+    el.replaceChildren(topbar({ back: () => go('#/mehr'), title: 'Mein Regal', sub: 'Alben, Lieblingsbilder und was beiseitegelegt ist' }), page);
   };
   async function newAlbum() {
     const name = await askText({ title: 'Neues Album', text: 'Wie soll das Album heißen?', placeholder: 'zum Beispiel: Vögel', ok: 'Album anlegen' });
@@ -90,7 +90,7 @@ export function renderAlbum(aid) {
           go(`#/album/${encodeURIComponent(into)}`);
         } else if (what === 'dissolve') {
           const n = its.length;
-          const ok = await ask({ title: `Album „${a.name}“ auflösen?`, text: `Die ${plural(n, 'Bild', 'Bilder')} bleiben alle erhalten. Bilder, die in keinem anderen Album liegen, kommen zurück zu „Noch nicht einsortiert“.`, yes: 'Auflösen' });
+          const ok = await ask({ title: `Album „${a.name}“ auflösen?`, text: `Die ${plural(n, 'Bild', 'Bilder')} bleiben alle erhalten. Bilder, die in keinem anderen Album liegen, kommen zurück zu „Noch in keinem Album“.`, yes: 'Auflösen' });
           if (!ok) return;
           Work.dissolveAlbum(aid);
           toast('Album aufgelöst');
@@ -98,7 +98,7 @@ export function renderAlbum(aid) {
         }
       }));
     el.replaceChildren(topbar({ back: () => go('#/regal'), title: a.name, sub: plural(its.length, 'Bild', 'Bilder'), right: h('i', { class: 'dot', style: { background: a.color, width: '26px', height: '26px' } }) }),
-      h('div', { class: 'page' }, tools, its.length ? grid : h('p', { class: 'muted', style: { marginTop: '20px' } }, 'Noch leer. Beim Durchsehen legst du Bilder mit einem Tipp hinein.')));
+      h('div', { class: 'page' }, tools, its.length ? grid : h('p', { class: 'muted', style: { marginTop: '20px' } }, 'Noch leer. Ein Bild kommt hinein, wenn du es groß ansiehst und dieses Album antippst.')));
   };
   draw();
   const off = onChange(w => { if (w === 'albums' || w === 'undo') draw(); });
@@ -115,12 +115,12 @@ export function renderPile(kind) {
     const vis = kind === 'aussortiert' ? its : visible(its);
     if (grid) grid.dispose();
     grid = photoGrid(vis, { mode: kind === 'aussortiert' ? 'review' : 'browse', stacks: kind !== 'aussortiert',
-      onOut: it => { Work.setOut([it.id], !Work.isOut(it.id)); toast(Work.isOut(it.id) ? 'Aussortiert' : 'Zurückgeholt'); draw(); },
+      onOut: it => { Work.setOut([it.id], !Work.isOut(it.id)); toast(Work.isOut(it.id) ? 'Weggelegt' : 'Zurückgeholt'); draw(); },
       onHeart: it => { Work.setFav([it.id], !Work.isFav(it.id)); draw(); },
       onOpen: (it, list) => openBig(it, list, { onChange: () => draw() }) });
     const tools = kind === 'lieblinge' && its.length ? h('div', { class: 'row', style: { marginTop: '16px' } },
       btn('Diashow daraus machen', () => newShowFrom({ pile: 'lieblinge' }, its, 'Meine schönsten Bilder'), { cls: 'primary', icon: 'shows' })) : null;
-    const empty = { lieblinge: 'Noch keine Lieblingsbilder. Beim Durchsehen tippst du auf das Herz.', offen: 'Hier liegen Bilder, die du angesehen, aber noch in kein Album gelegt hast.', aussortiert: 'Nichts aussortiert. Aussortierte Bilder bleiben hier erhalten und lassen sich jederzeit zurückholen.' }[kind];
+    const empty = { lieblinge: 'Noch keine Lieblingsbilder. Mit dem Herz kommt ein Bild hierher.', offen: 'Hier liegen Bilder, die du angesehen, aber noch in kein Album gelegt hast.', aussortiert: 'Nichts weggelegt. Weggelegte Bilder bleiben hier erhalten und lassen sich jederzeit zurückholen.' }[kind];
     el.replaceChildren(topbar({ back: () => go('#/regal'), title: p.title, sub: its.length ? plural(its.length, 'Bild', 'Bilder') : p.sub }),
       h('div', { class: 'page' }, kind === 'aussortiert' && its.length ? h('p', { class: 'muted', style: { marginTop: '14px' } }, 'Nichts davon ist gelöscht. Mit dem Pfeil oben links an einem Bild holst du es zurück.') : null,
         tools, its.length ? grid : h('p', { class: 'muted', style: { marginTop: '20px' } }, empty)));
