@@ -174,7 +174,8 @@ export function renderUndated() {
     } });
     const actions = h('div', { class: 'row', style: { marginTop: '14px' } });
     const bar = () => {
-      actions.replaceChildren(
+      // replaceChildren() prints null as the word "null": pass only real buttons
+      actions.replaceChildren(...[
         picking ? btn(picked.size ? `Wann war das? (${picked.size})` : 'Bilder antippen …', async () => {
           if (!picked.size) return;
           const w = await askWhen('');
@@ -183,7 +184,7 @@ export function renderUndated() {
           toast(`${plural(picked.size, 'Bild', 'Bilder')} eingetragen`);
           picked.clear(); picking = false; draw();
         }, { cls: 'primary', icon: 'calendar', disabled: !picked.size }) : btn('Mehrere auf einmal', () => { picking = true; draw(); }, { icon: 'grid' }),
-        picking ? btn('Fertig', () => { picking = false; picked.clear(); draw(); }, { cls: 'quiet' }) : null);
+        picking ? btn('Fertig', () => { picking = false; picked.clear(); draw(); }, { cls: 'quiet' }) : null].filter(Boolean));
     };
     bar();
     el.replaceChildren(topbar({ back: () => history.length > 1 ? history.back() : go('#/jahre'), title: 'Ohne festen Platz', sub: plural(its.length, 'Bild', 'Bilder') + ' ohne sicheres Datum' }),
