@@ -39,6 +39,8 @@ CHECK_JS = """() => {
     if (r.width && !sh.contains(el)) bad.push('a sheet is covered by ' + (el ? el.className : 'nothing'));
   }
   const app = document.getElementById('app'), layer = document.getElementById('layer');
+  const txt = app.innerText + '\n' + layer.innerText;
+  if (/\b(null|undefined|NaN)\b/.test(txt)) bad.push('the screen shows ' + txt.match(/\b(null|undefined|NaN)\b/)[0]);
   const empty = !app.innerText.trim() && !layer.innerText.trim() && !layer.querySelector('.player');
   return { bad, empty, seq: W.seq };
 }"""

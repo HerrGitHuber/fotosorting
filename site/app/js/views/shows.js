@@ -186,7 +186,7 @@ export function renderEditor(sid) {
     });
     const own = tracks.filter(t => !t.path.startsWith('builtin:')).length;
     mbox.replaceChildren(h('p', { class: 'muted small' }, sel.size > 1 ? 'Die gewählten Stücke laufen nacheinander und beginnen dann von vorn.' : sel.size ? 'Das Stück läuft so lange wie die Diashow und beginnt bei Bedarf von vorn.' : 'Ohne Musik. Tippe ein Stück an, um es auszuwählen.'), ...rows,
-      own ? null : h('p', { class: 'muted small' }, 'Eigene Musik: MP3-Dateien in den Ordner „Musik für Diashows“ auf der Festplatte kopieren.'));
+      ...(own ? [] : [h('p', { class: 'muted small' }, 'Eigene Musik: MP3-Dateien in den Ordner „Musik für Diashows“ auf der Festplatte kopieren.')]));
   }
   function lookCard(l, sh, its) {
     const a = its[0], b = its[1] || its[0];
