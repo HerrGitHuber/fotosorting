@@ -29,6 +29,7 @@ export function render() {
           `Catalog ${Cat.file || '?'} (${Cat.made}) · ${Cat.items.length} items · ${Cat.moments.length} moments · previews ${Cat.large || 'none'}`,
           `Work seq ${Work.s.seq}, on disk ${Work.diskSeq}${saved ? ' (saved)' : ' (not yet on the disk)'}${Work.lastDiskError ? ' · last disk problem: ' + Work.lastDiskError : ''}`,
           `Albums ${Work.s.albums.length} · shows ${Work.s.shows.length} · events ${Work.s.events.length} · new pictures ${(Work.s.newpics || []).length}`,
+          `Reading ${Disk.mode === 'native' ? (Disk.viaBridge ? 'through the bridge (the file addresses failed: ' + Disk.fetchProblem + ')' : 'through file addresses') : Disk.mode}${Disk.lastError ? ' · last disk error: ' + Disk.lastError : ''}`,
           `Screen ${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio}`].join('\n'))));
     el.replaceChildren(topbar({ back: () => go('#/'), title: 'Einstellungen' }), page);
   };

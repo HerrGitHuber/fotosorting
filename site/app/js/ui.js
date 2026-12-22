@@ -134,11 +134,12 @@ export function toast(text, { undo = true, ms = 6000 } = {}) {
 export function hideToast() { if (toastEl) { toastEl.remove(); toastEl = null; } }
 
 // ------------------------------------------------------------------ calm full-screen notices
-export function notice({ title, text, icon: ic = 'disk', action, actionLabel, busy = false, second }) {
+export function notice({ title, text, icon: ic = 'disk', action, actionLabel, busy = false, second, detail = null }) {
   const box = h('div', { class: 'notice' }, h('div', { class: 'box' },
     busy ? h('div', { class: 'spin' }) : icon(ic, 'big'),
     h('h1', null, title), text ? h('p', null, text) : null,
-    action ? h('div', { class: 'row', style: { justifyContent: 'center' } }, second || null, btn(actionLabel, action, { cls: 'primary big' })) : null));
+    action ? h('div', { class: 'row', style: { justifyContent: 'center' } }, second || null, btn(actionLabel, action, { cls: 'primary big' })) : null,
+    detail));
   layer().append(box);
   return () => box.remove();
 }

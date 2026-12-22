@@ -25,7 +25,7 @@ CLICKABLE = ("#layer .bigroot button, #layer .bigroot .chip, #layer .sheet butto
              "#app .track, #app .look, #app .station, #app .main-card, #app .card[role=button], #app .seg button")
 ROUTES = ["#/", "#/durchsehen", "#/regal", "#/diashows", "#/jahre", "#/jahr/2011", "#/monat/2004-07", "#/ohne-platz", "#/neu", "#/einstellungen", "#/stapel/lieblinge", "#/stapel/aussortiert"]
 STATE_JS = "JSON.stringify((({ui, seq, ...rest}) => rest)(window.App.Work.s))"
-CHECK_JS = """() => {
+CHECK_JS = r"""() => {
   const W = window.App.Work.s, ids = new Set(W.albums.map(a => a.id));
   const bad = [];
   for (const [id, r] of Object.entries(W.p)) {

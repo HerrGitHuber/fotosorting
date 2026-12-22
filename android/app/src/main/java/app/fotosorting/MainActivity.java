@@ -15,8 +15,10 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
 import android.util.Base64;
+import android.util.Log;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -37,12 +39,14 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
+import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Fotosorting Android shell: a WebView with the web app from the APK's assets,
@@ -73,12 +77,16 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private int pendingPick = 0;
     private PermissionRequest pendingMic = null;
-    private final Map<String, String> idCache = new HashMap<>();
+    // read from the JavaBridge thread and from WebView's IO threads at the same time
+    private final Map<String, String> idCache = new ConcurrentHashMap<>();
+    /** Largest file the second read path (the bridge) hands over in one piece. */
+    private static final long MAX_BRIDGE_READ = 24L * 1024 * 1024;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences("disk", MODE_PRIVATE);
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true);
         web = new WebView(this);
         setContentView(web);
 
@@ -310,8 +318,9 @@ public class MainActivity extends Activity {
             if (size >= 0) out.put("Content-Length", String.valueOf(size));
             return new WebResourceResponse(mime, null, 200, "OK", out, in);
         } catch (Exception e) {
+            Log.w("Fotosorting", "serveDisk " + rel, e);
             return new WebResourceResponse("text/plain", "utf-8", 503, "Not Readable", out,
-                    new ByteArrayInputStream(String.valueOf(e.getMessage()).getBytes()));
+                    new ByteArrayInputStream((e.getClass().getSimpleName() + ": " + e.getMessage()).getBytes()));
         }
     }
 
@@ -472,6 +481,8 @@ public class MainActivity extends Activity {
                 o.put("ok", tree() != null);
                 o.put("name", rootName());
                 o.put("access", MainActivity.this.hasAccess());
+                Uri t = tree();
+                if (t != null) o.put("tree", t.toString());
             } catch (Exception ignored) { }
             return o.toString();
         }
@@ -496,13 +507,63 @@ public class MainActivity extends Activity {
                         e.put("size", c.isNull(3) ? 0 : c.getLong(3));
                         e.put("mtime", c.isNull(4) ? 0 : c.getLong(4));
                         arr.put(e);
-                        idCache.put(base.isEmpty() ? name : base + "/" + name, c.getString(0));
+                        String cid = c.getString(0);
+                        if (cid != null && name != null) idCache.put(base.isEmpty() ? name : base + "/" + name, cid);
                     }
                 }
                 JSONObject o = new JSONObject();
                 o.put("entries", arr);
                 return o.toString();
             } catch (Exception e) {
+                return err(e, "NotReadableError").toString();
+            }
+        }
+
+        /**
+         * The second way to read a file (the first is https://HOST/disk/<path>): the bytes as base64.
+         * start and len -1: the whole file. Used when the first way fails on a device.
+         */
+        @JavascriptInterface
+        public String read(String rel, double startD, double lenD) {
+            try {
+                Uri uri = docUri(rel);
+                if (uri == null) return err(new Exception("not found: " + rel), "NotFoundError").toString();
+                ParcelFileDescriptor pfd = getContentResolver().openFileDescriptor(uri, "r");
+                if (pfd == null) return err(new Exception("cannot open " + rel), "NotReadableError").toString();
+                long size = pfd.getStatSize();
+                try (FileInputStream in = new ParcelFileDescriptor.AutoCloseInputStream(pfd)) {
+                    long start = startD > 0 ? (long) startD : 0;
+                    long want = lenD >= 0 ? (long) lenD : (size >= 0 ? size - start : MAX_BRIDGE_READ + 1);
+                    if (size >= 0 && start + want > size) want = Math.max(0, size - start);
+                    if (want > MAX_BRIDGE_READ) {
+                        return err(new Exception("too large for the bridge: " + rel + " (" + want + " bytes)"), "NotReadableError").toString();
+                    }
+                    if (start > 0) {
+                        try {
+                            in.getChannel().position(start);
+                        } catch (Exception seekFailed) {
+                            long done = 0;
+                            while (done < start) {
+                                long n = in.skip(start - done);
+                                if (n <= 0) break;
+                                done += n;
+                            }
+                        }
+                    }
+                    byte[] buf = new byte[(int) want];
+                    int off = 0;
+                    while (off < buf.length) {
+                        int n = in.read(buf, off, buf.length - off);
+                        if (n < 0) break;
+                        off += n;
+                    }
+                    JSONObject o = new JSONObject();
+                    o.put("size", size);
+                    o.put("data", Base64.encodeToString(buf, 0, off, Base64.NO_WRAP));
+                    return o.toString();
+                }
+            } catch (Exception e) {
+                Log.w("Fotosorting", "read " + rel, e);
                 return err(e, "NotReadableError").toString();
             }
         }

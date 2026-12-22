@@ -84,12 +84,19 @@ let goneOpen = null;
 export async function waitForDisk() {
   if (goneOpen) return goneOpen;
   goneOpen = new Promise(resolve => {
+    // small grey line for Marc: the device's own reason, so a problem can be named from a photo of the screen
+    const detail = h('p', { class: 'detail' });
+    const showReason = () => { detail.textContent = Disk.lastError ? 'Für Marc: ' + Disk.lastError : ''; };
+    showReason();
     const close = notice({ title: 'Die Festplatte ist nicht eingesteckt', text: 'Bitte einstecken, dann geht es genau hier weiter.', icon: 'disk',
-      action: async () => { if (await check()) finish(); }, actionLabel: 'Weiter' });
+      action: async () => { if (await check()) finish(); }, actionLabel: 'Weiter', detail });
     let timer = null;
     const check = async () => {
-      if (Disk.mode === 'web') { const st = await Disk.init(); if (st === 'allow') return false; return st === 'ready'; }
-      return (await Disk.looksRight()) !== 'gone';
+      let ok;
+      if (Disk.mode === 'web') { const st = await Disk.init(); ok = st !== 'allow' && st === 'ready'; }
+      else ok = await Disk.readable();   // a real read, not only "the folder answers"
+      if (!ok) showReason();
+      return ok;
     };
     const finish = () => { clearInterval(timer); close(); goneOpen = null; Work.saveDisk(); resolve(); };
     timer = setInterval(async () => { if (await check()) finish(); }, 2000);

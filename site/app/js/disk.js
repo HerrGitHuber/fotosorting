@@ -7,7 +7,9 @@ import { kvGet, kvSet } from './store.js';
 const N = window.FotosortingNative || null;
 const params = new URLSearchParams(location.search);
 
-export class DiskGone extends Error { constructor(msg) { super(msg || 'disk gone'); this.name = 'DiskGone'; } }
+export class DiskGone extends Error {
+  constructor(msg) { super(msg || 'disk gone'); this.name = 'DiskGone'; Disk.lastError = this.message; }
+}
 export class Missing extends Error { constructor(msg) { super(msg || 'missing'); this.name = 'Missing'; } }
 
 const encPath = p => p.split('/').map(encodeURIComponent).join('/');
@@ -32,13 +34,22 @@ function toBase64(blob) {
 }
 
 function nativeCall(fn, ...args) {
-  const r = JSON.parse(N[fn](...args));
+  let r;
+  try { r = JSON.parse(N[fn](...args)); }
+  catch (e) { throw new DiskGone(`${fn}(${args[0] || ''}): ${e && e.message}`); }
   if (r && r.error) {
     const n = r.error.name || '';
     if (n === 'NotFoundError') throw new Missing(r.error.message);
-    throw new DiskGone(r.error.message || fn);
+    throw new DiskGone(`${fn}(${args[0] || ''}): ${r.error.message || n}`);
   }
   return r;
+}
+
+function bytesOf(b64) {
+  const bin = atob(b64 || '');
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
 }
 
 export const Disk = {
@@ -48,6 +59,11 @@ export const Disk = {
   name: '',
   _files: new Map(),   // web: path -> File (packs and originals; their content never changes)
   _dirs: new Map(),
+  lastError: '',       // the newest reason why the disk did not answer (shown small for Marc)
+  // native: files are read through https://HOST/disk/<path>; if that fails on a device,
+  // the bridge reads them instead (window.FotosortingNative.read) for the rest of the session
+  viaBridge: false,
+  fetchProblem: '',
 
   /** 'ready' | 'pick' (no disk chosen yet) | 'allow' (web: one tap needed) | 'gone' (chosen but not reachable) */
   async init() {
@@ -107,6 +123,18 @@ export const Disk = {
     catch (e) { return false; }
   },
 
+  /** true when files can really be read (the folder answers and a small file comes back) */
+  async readable() {
+    try {
+      if ((await this.looksRight()) === 'gone') return false;
+      try { await this.blob('Fotosorting-Daten/disk-id.txt'); } catch (e) { if (!(e instanceof Missing)) throw e; }
+      return true;
+    } catch (e) {
+      if (!(e instanceof DiskGone)) Disk.lastError = String(e && e.message || e);
+      return false;
+    }
+  },
+
   /** Does this folder look like her prepared disk? 'yes' | 'no' | 'gone' */
   async looksRight() {
     try { const st = await this.stat('Fotosorting-Daten/catalog'); return st && st.dir ? 'yes' : 'no'; }
@@ -149,15 +177,45 @@ export const Disk = {
     return f;
   },
 
+  _bridgeRead(path, start, len) {
+    const r = nativeCall('read', path, start == null ? -1 : start, len == null ? -1 : len);
+    return new Blob([bytesOf(r.data)], { type: mimeOf(path) });
+  },
+
+  /** native only: the first way failed; try the bridge, and keep using it when it works */
+  _fallback(path, start, len, why) {
+    let b;
+    try { b = this._bridgeRead(path, start, len); }
+    catch (e) {
+      if (e instanceof Missing) throw e;
+      throw new DiskGone(`${why} | bridge: ${e && e.message}`);
+    }
+    if (!this.viaBridge) { this.viaBridge = true; this.fetchProblem = why; }
+    return b;
+  },
+
   async _fetch(path, start, len) {
+    if (this.mode === 'native' && this.viaBridge) return this._bridgeRead(path, start, len);
     const headers = {};
     if (start != null) headers.Range = `bytes=${start}-${start + len - 1}`;
     let r;
     try { r = await fetch(this.url(path), { headers, cache: 'no-store' }); }
-    catch (e) { throw new DiskGone(e.message); }
+    catch (e) {
+      if (this.mode === 'native') return this._fallback(path, start, len, `fetch ${path}: ${e && e.message}`);
+      throw new DiskGone(`${e && e.message} (${path})`);
+    }
     if (r.status === 404) throw new Missing(path);
-    if (!r.ok) throw new DiskGone(`${r.status} ${path}`);
-    let b = await r.blob();
+    if (!r.ok) {
+      const body = (await r.text().catch(() => '')).slice(0, 160);
+      if (this.mode === 'native') return this._fallback(path, start, len, `HTTP ${r.status} ${path}: ${body}`);
+      throw new DiskGone(`HTTP ${r.status} ${path}: ${body}`);
+    }
+    let b;
+    try { b = await r.blob(); }
+    catch (e) {
+      if (this.mode === 'native') return this._fallback(path, start, len, `reading ${path}: ${e && e.message}`);
+      throw new DiskGone(`reading ${path}: ${e && e.message}`);
+    }
     if (start != null && r.status === 200 && b.size > len) b = b.slice(start, start + len);
     return b;
   },
@@ -184,6 +242,13 @@ export const Disk = {
 
   /** URL to show or play a file. native/http: a plain URL; web: an object URL (caller revokes). */
   async mediaURL(path) {
+    if (this.mode === 'native' && this.viaBridge) {
+      // the first way does not work on this device: hand over the file itself (films too large for it keep the address)
+      try {
+        const url = URL.createObjectURL(this._bridgeRead(path, null, null));
+        return { url, revoke: () => URL.revokeObjectURL(url) };
+      } catch (e) { if (e instanceof Missing) throw e; }
+    }
     const u = this.url(path);
     if (u) return { url: u, revoke: () => {} };
     const f = await this._file(path, true);

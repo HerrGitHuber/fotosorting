@@ -191,6 +191,7 @@ p { margin: 0; }
 .notice .box { max-width: 640px; text-align: center; }
 .notice .box h1 { margin-bottom: 16px; }
 .notice .box p { font-size: 22px; margin-bottom: 26px; }
+.notice .box p.detail { font-size: 13px; line-height: 1.35; color: var(--muted); margin: 22px 0 0; word-break: break-word; user-select: text; }
 .notice svg.big { width: 88px; height: 88px; color: var(--accent); margin-bottom: 18px; }
 .spin { width: 54px; height: 54px; border: 5px solid #e2dccf; border-top-color: var(--accent); border-radius: 99px; animation: rot 1s linear infinite; margin: 0 auto 20px; }
 @keyframes rot { to { transform: rotate(360deg); } }
